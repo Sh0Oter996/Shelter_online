@@ -10,6 +10,7 @@
 import {
     CUSTOM_MARKER,
     POOLS,
+    ACTIVE_GROUPS,
     LUGGAGE_POOL,
     FACT_POOL,
     FIELDS,
@@ -33,6 +34,8 @@ import {
     CHARACTER_EXTRA_EFFECTS,
     LUGGAGE_EFFECTS,
     FACT_EFFECTS,
+    ACTIVE_TRAIT_EFFECTS,
+    ORDINARY_TRAIT_EFFECTS,
     ACTION_CARDS,
     CONDITION_CARDS
 } from '../config.js';
@@ -226,6 +229,15 @@ function roomUnlockFacts(room) {
     ])];
 }
 
+function roomUnlockActiveGroups(room) {
+    const active = room && room.unlock && Array.isArray(room.unlock.active) ? room.unlock.active : [];
+    return active.map(name => ACTIVE_GROUPS[name]).filter(Boolean);
+}
+
+function playerMatchesActiveGroup(player, group) {
+    return !!group && group.values.includes(player[group.field]);
+}
+
 function canOpenRoomForGuarantee(room, player) {
     const unlock = room.unlock || {};
     const professions = unlock.professions || [];
@@ -234,7 +246,8 @@ function canOpenRoomForGuarantee(room, player) {
     return professions.includes(player.profession) ||
         skills.includes(player.skill) ||
         facts.includes(player.fact1) ||
-        facts.includes(player.fact2);
+        facts.includes(player.fact2) ||
+        roomUnlockActiveGroups(room).some(group => playerMatchesActiveGroup(player, group));
 }
 
 function ensureRoomOpeners(list, scenario) {
@@ -258,7 +271,8 @@ function ensureRoomOpeners(list, scenario) {
         const options = [
             ...(room.unlock.professions || []).map(value => ({ field: 'profession', value })),
             ...(room.unlock.skills || []).map(value => ({ field: 'skill', value })),
-            ...roomUnlockFacts(room).map(value => ({ field: 'fact', value }))
+            ...roomUnlockFacts(room).map(value => ({ field: 'fact', value })),
+            ...roomUnlockActiveGroups(room).map(group => ({ field: 'active', group }))
         ];
         if (options.length === 0) return;
 
@@ -267,6 +281,8 @@ function ensureRoomOpeners(list, scenario) {
             chosen.profession = option.value;
         } else if (option.field === 'skill') {
             chosen.skill = option.value;
+        } else if (option.field === 'active') {
+            chosen[option.group.field] = randomItem(option.group.values);
         } else {
             chosen[Math.random() < 0.5 ? 'fact1' : 'fact2'] = option.value;
         }
@@ -489,6 +505,14 @@ function generatePlayers(entries, scenario, generation) {
     assignUniqueField(players, 'phobia', POOLS.phobia);
     assignUniqueField(players, 'skill', POOLS.skill);
     assignUniqueField(players, 'character', POOLS.character);
+    assignUniqueField(players, 'repair', POOLS.repair);
+    assignUniqueField(players, 'medical', POOLS.medical);
+    assignUniqueField(players, 'survival', POOLS.survival);
+    assignUniqueField(players, 'combat', POOLS.combat);
+    assignUniqueField(players, 'faith', POOLS.faith);
+    assignUniqueField(players, 'education', POOLS.education);
+    assignUniqueField(players, 'family', POOLS.family);
+    assignUniqueField(players, 'music', POOLS.music);
     assignSharedSlots(players, ['luggage1', 'luggage2'], luggageCandidatePool());
     assignSharedSlots(players, ['fact1', 'fact2'], FACT_POOL);
 
@@ -508,11 +532,15 @@ function generatePlayers(entries, scenario, generation) {
 //  Голосование: план и подсчёт
 // ---------------------------------------------------------------------------
 
+// Автоматический план голосований не растягивается на все характеристики:
+// ручной план может использовать весь диапазон, а авто — первые 11 раундов.
+const AUTO_VOTE_MAX_ROUNDS = 11;
+
 function computeVoteRounds(totalPlayers, survivorsWanted) {
     const eliminationsNeeded = Math.max(0, totalPlayers - survivorsWanted);
     if (eliminationsNeeded === 0) return [];
 
-    const maxRounds = REVEALABLE_FIELDS.length;
+    const maxRounds = Math.min(REVEALABLE_FIELDS.length, AUTO_VOTE_MAX_ROUNDS);
     if (eliminationsNeeded >= maxRounds) {
         const result = [];
         for (let r = 1; r <= maxRounds; r++) result.push(r);
@@ -528,7 +556,7 @@ export function computeVotePlan(totalPlayers, survivorsWanted) {
     const needed = Math.max(0, totalPlayers - survivorsWanted);
     if (needed === 0) return { rounds: [], quotas: {} };
 
-    const maxRounds = REVEALABLE_FIELDS.length;
+    const maxRounds = Math.min(REVEALABLE_FIELDS.length, AUTO_VOTE_MAX_ROUNDS);
     if (needed > maxRounds) {
         const rounds = [];
         const quotas = {};
@@ -616,7 +644,8 @@ export function canPlayerOpenRoom(room, player) {
     return professions.includes(player.profession) ||
         skills.includes(player.skill) ||
         facts.includes(player.fact1) ||
-        facts.includes(player.fact2);
+        facts.includes(player.fact2) ||
+        roomUnlockActiveGroups(room).some(group => playerMatchesActiveGroup(player, group));
 }
 
 function roomAbilityMatches(room, player) {
@@ -636,6 +665,11 @@ function roomAbilityMatches(room, player) {
     if (facts.includes(player.fact2) && player.fact2 !== player.fact1) {
         matches.push({ field: 'fact2', label: 'Факт 2', value: player.fact2 });
     }
+    for (const group of roomUnlockActiveGroups(room)) {
+        if (playerMatchesActiveGroup(player, group)) {
+            matches.push({ field: group.field, label: group.label, value: player[group.field] });
+        }
+    }
 
     return matches;
 }
@@ -651,6 +685,10 @@ function describeRoomUnlock(room) {
     }
     if ((unlock.skills || []).length > 0) {
         parts.push(`навыки: ${unlock.skills.map(value => `«${value}»`).join(', ')}`);
+    }
+    const activeGroups = roomUnlockActiveGroups(room);
+    if (activeGroups.length > 0) {
+        parts.push(`активные умения: ${activeGroups.map(group => `«${group.label}»`).join(', ')}`);
     }
     const facts = roomUnlockFacts(room);
     if (facts.length > 0) {
@@ -1374,23 +1412,33 @@ function getAgeEffects(age) {
     if (years <= 17) return { power: -1 };
     if (years <= 55) return { power: 1 };
     if (years <= 65) return { medicine: -1 };
-    return { medicine: -1, power: -1, stability: -1 };
+    if (years <= 75) return { medicine: -1, power: -1, stability: -1 };
+    return { medicine: -2, power: -1, stability: -2 };
 }
 
-function getTraitEffectEntries(player) {
+function getTraitEffectEntries(player, options = {}) {
     const entries = [];
     const push = (fieldKey, fieldLabel, label, effects) => {
         if (!effectsNotEmpty(effects)) return;
         entries.push({ field: fieldKey, fieldLabel, label: String(label), effects });
     };
+    const age = options.ageOverride != null ? options.ageOverride : player.age;
 
     push('profession', 'Профессия', player.profession, PROFESSION_EFFECTS[player.profession] || {});
     push('health', 'Здоровье', player.health, getHealthEffects(player.health));
-    push('age', 'Возраст', `${player.age} лет`, getAgeEffects(player.age));
+    push('age', 'Возраст на выходе', `${age} лет`, getAgeEffects(age));
     push('hobby', 'Хобби', player.hobby, HOBBY_EFFECTS[player.hobby] || {});
     push('phobia', 'Фобия', player.phobia, getPhobiaEffects(player.phobia));
     push('skill', 'Навык', player.skill, SKILL_EFFECTS[player.skill] || {});
+    push('repair', 'Ремонт', player.repair, ACTIVE_TRAIT_EFFECTS.repair);
+    push('medical', 'Медицина', player.medical, ACTIVE_TRAIT_EFFECTS.medical);
+    push('survival', 'Выживание', player.survival, ACTIVE_TRAIT_EFFECTS.survival);
+    push('combat', 'Бой', player.combat, ACTIVE_TRAIT_EFFECTS.combat);
     push('character', 'Характер', player.character, getCharacterEffects(player.character));
+    push('faith', 'Вера', player.faith, (ORDINARY_TRAIT_EFFECTS.faith || {})[player.faith] || {});
+    push('education', 'Образование', player.education, (ORDINARY_TRAIT_EFFECTS.education || {})[player.education] || {});
+    push('family', 'Семья', player.family, (ORDINARY_TRAIT_EFFECTS.family || {})[player.family] || {});
+    push('music', 'Любимая музыка', player.music, (ORDINARY_TRAIT_EFFECTS.music || {})[player.music] || {});
     push('luggage1', 'Багаж 1', player.luggage1, LUGGAGE_EFFECTS[player.luggage1] || {});
     push('luggage2', 'Багаж 2', player.luggage2, LUGGAGE_EFFECTS[player.luggage2] || {});
     push('fact1', 'Факт 1', player.fact1, FACT_EFFECTS[player.fact1] || {});
@@ -1423,13 +1471,45 @@ export function computeFinalState(state) {
         openedRoomIds: [],
         openedRoomNames: [],
         closedRoomNames: [],
-        unknownRoomCount: 0
+        unknownRoomCount: 0,
+        plannedYears: 0,
+        plannedStay: '',
+        survivorAges: [],
+        ageSummary: null
     };
 
     const survivors = state.players.filter(p => p.alive);
+    const plannedYears = Number(scenario && scenario.plannedYears) || 0;
+    const survivorAges = survivors.map(player => {
+        const startAge = Number(player.age) || 0;
+        return {
+            uid: player.uid,
+            name: player.name,
+            startAge,
+            exitAge: Math.min(120, startAge + plannedYears)
+        };
+    });
+    const exitAges = survivorAges.map(item => item.exitAge);
+    const averageExitAge = exitAges.length
+        ? Math.round(exitAges.reduce((sum, age) => sum + age, 0) / exitAges.length * 10) / 10
+        : 0;
+
+    final.plannedYears = plannedYears;
+    final.plannedStay = scenario ? (scenario.plannedStay || `${plannedYears} лет`) : '';
+    final.survivorAges = survivorAges;
+    final.ageSummary = {
+        plannedYears,
+        survivorCount: survivorAges.length,
+        averageExitAge,
+        youngestExitAge: exitAges.length ? Math.min(...exitAges) : 0,
+        oldestExitAge: exitAges.length ? Math.max(...exitAges) : 0,
+        workingAgeCount: survivorAges.filter(item => item.exitAge <= 65).length,
+        elderlyCount: survivorAges.filter(item => item.exitAge >= 70).length
+    };
 
     survivors.forEach(player => {
-        getTraitEffectEntries(player).forEach(entry => {
+        const ageInfo = survivorAges.find(item => item.uid === player.uid);
+        getTraitEffectEntries(player, { ageOverride: ageInfo ? ageInfo.exitAge : player.age }).forEach(entry => {
             mergeEffects(final.resources, entry.effects);
             final.stability += entry.effects.stability || 0;
             final.traitEntries.push({ source: player.name, sourceType: 'player', ...entry });
@@ -1529,25 +1609,75 @@ export function computeFinalState(state) {
 
 export function evaluateEnding(final) {
     const resources = final.resources;
+    const years = Math.max(0, Number(final.plannedYears) || 0);
+    const age = final.ageSummary || {
+        plannedYears: years,
+        survivorCount: 0,
+        averageExitAge: 0,
+        youngestExitAge: 0,
+        oldestExitAge: 0,
+        workingAgeCount: 0,
+        elderlyCount: 0
+    };
+
+    // Чем дольше срок, тем больше еды, воды, энергии и лекарств нужно
+    // оставить после выхода. Возраст тоже важен: после 10–30 лет в бункере
+    // часть выживших уже не сможет поддерживать его дальше.
+    const thresholds = {
+        food: 8 + Math.ceil(years / 10),
+        water: 3 + Math.ceil(years / 12),
+        power: 8 + Math.ceil(years / 10),
+        medicine: 4 + Math.ceil(years / 10),
+        defense: 6 + Math.ceil(years / 15),
+        stability: 3 + (years >= 25 ? 1 : 0),
+        averageExitAge: 55,
+        minWorkingAgeSurvivors: 1
+    };
+
+    const checks = [
+        { key: 'food', label: 'Еда', value: resources.food, need: thresholds.food, ok: resources.food >= thresholds.food },
+        { key: 'water', label: 'Вода', value: resources.water, need: thresholds.water, ok: resources.water >= thresholds.water },
+        { key: 'power', label: 'Энергия', value: resources.power, need: thresholds.power, ok: resources.power >= thresholds.power },
+        { key: 'medicine', label: 'Медицина', value: resources.medicine, need: thresholds.medicine, ok: resources.medicine >= thresholds.medicine },
+        { key: 'defense', label: 'Защита', value: resources.defense, need: thresholds.defense, ok: resources.defense >= thresholds.defense },
+        { key: 'stability', label: 'Стабильность', value: final.stability, need: thresholds.stability, ok: final.stability >= thresholds.stability },
+        {
+            key: 'averageAge',
+            label: 'Средний возраст на выходе',
+            value: age.averageExitAge,
+            need: `≤ ${thresholds.averageExitAge}`,
+            ok: age.survivorCount > 0 && age.averageExitAge <= thresholds.averageExitAge
+        },
+        {
+            key: 'workingAge',
+            label: 'Выжившие до 65 лет',
+            value: age.workingAgeCount,
+            need: `≥ ${thresholds.minWorkingAgeSurvivors}`,
+            ok: age.workingAgeCount >= thresholds.minWorkingAgeSurvivors
+        }
+    ];
+
+    const collapsed = resources.food <= 5 ||
+        resources.water <= 2 ||
+        resources.power <= 6 ||
+        resources.medicine <= 2 ||
+        resources.defense <= 5 ||
+        final.stability <= 0;
+    const demographicCollapse = age.survivorCount > 0 &&
+        (age.workingAgeCount === 0 || age.averageExitAge >= 85);
 
     let type = 'neutral';
-    if (resources.food <= 0 ||
-        resources.water <= 0 ||
-        final.stability <= -3 ||
-        (resources.power <= 0 && resources.medicine <= 0)) {
-        type = 'bad';
-    } else if (resources.food >= 3 &&
-        resources.water >= 3 &&
-        resources.power >= 2 &&
-        resources.medicine >= 2 &&
-        resources.defense >= 2 &&
-        final.stability >= 0) {
-        type = 'good';
-    }
+    if (collapsed || demographicCollapse) type = 'bad';
+    else if (checks.every(check => check.ok)) type = 'good';
 
     const scenario = getScenario(final.scenarioId) || null;
     const info = (scenario && scenario.endings && scenario.endings[type]) || { title: 'Финал', text: '' };
-    return { type, title: info.title, text: info.text };
+    return {
+        type,
+        title: info.title,
+        text: info.text,
+        balance: { thresholds, checks, age, collapsed, demographicCollapse }
+    };
 }
 
 function buildEndingData(state, final, result) {
@@ -1587,6 +1717,7 @@ function buildEndingData(state, final, result) {
     const players = state.players.map(player => {
         const actionCard = getActionCard(player.actionCardId);
         const conditionCard = getConditionCard(player.conditionCardId);
+        const ageInfo = final.survivorAges.find(item => item.uid === player.uid);
 
         let conditionText = 'нет';
         if (conditionCard) {
@@ -1606,8 +1737,10 @@ function buildEndingData(state, final, result) {
         return {
             name: player.name,
             alive: player.alive,
+            exitAge: ageInfo ? ageInfo.exitAge : null,
             fields: FIELDS.map(field => ({
                 label: field.label,
+                category: field.category || 'ordinary',
                 value: displayValue(field, player),
                 revealed: !!player.revealed[field.key]
             })),
@@ -1634,6 +1767,11 @@ function buildEndingData(state, final, result) {
             resources: final.resources,
             stability: final.stability
         },
+        plannedYears: final.plannedYears,
+        plannedStay: final.plannedStay,
+        ageSummary: final.ageSummary,
+        survivorAges: final.survivorAges,
+        balance: result.balance,
         effects: { positive, negative, neutral },
         openedRoomNames: final.openedRoomNames,
         closedRoomNames: final.closedRoomNames,
