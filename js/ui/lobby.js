@@ -9,7 +9,6 @@ import {
 } from '../config.js';
 import { computeVotePlan, parseManualVotePlan } from '../game/engine.js';
 import { $, toast, escapeHtml, isOnline, copyText, shareLink } from './dom.js';
-import qrcode from '../vendor/qrcode.js';
 
 let handlers = null;
 let eventsBound = false;
@@ -17,6 +16,21 @@ let formInitializedFor = null;
 let renderedQuotaRoundsKey = null;
 let currentLobbyTab = 'players';
 let lastQrUrl = null;
+let qrCodePromise = null;
+
+// QR-библиотека загружается отдельно: если файл js/vendor/qrcode.js ещё не
+// загружен на хостинг или недоступен, вся игра всё равно должна открыться.
+function loadQrCode() {
+    if (!qrCodePromise) {
+        qrCodePromise = import('../vendor/qrcode.js')
+            .then(module => module.default || module.qrcode)
+            .catch(error => {
+                qrCodePromise = null;
+                throw error;
+            });
+    }
+    return qrCodePromise;
+}
 
 const LOBBY_TABS = ['players', 'settings'];
 const MANUAL_VOTE_MAX_ROUNDS = REVEALABLE_FIELDS.length;
@@ -411,7 +425,7 @@ function collectStartSettings() {
     };
 }
 
-function renderInviteQr(url) {
+async function renderInviteQr(url) {
     const canvas = $('inviteQr');
     const status = $('inviteQrStatus');
     if (!canvas || !status) return;
@@ -423,6 +437,10 @@ function renderInviteQr(url) {
     if (url === lastQrUrl && !canvas.hidden) return;
 
     try {
+        const qrcode = await loadQrCode();
+        // Пока модуль загружался, ссылка могла смениться — не рисуем старый код.
+        if ($('inviteQr') !== canvas || $('inviteLink').value !== url) return;
+
         const qr = qrcode(0, 'M');
         qr.addData(url);
         qr.make();
@@ -450,8 +468,9 @@ function renderInviteQr(url) {
         lastQrUrl = url;
     } catch (error) {
         canvas.hidden = true;
-        status.textContent = 'QR-код не удалось построить — скопируйте ссылку-приглашение.';
+        status.textContent = 'QR-код не загрузился. Проверьте файл js/vendor/qrcode.js — ссылку можно скопировать вручную.';
         lastQrUrl = null;
+        console.warn('Не удалось загрузить QR-библиотеку', error);
     }
 }
 
