@@ -145,6 +145,14 @@
     <button id="shareInviteBtn" class="ghost" type="button">🔗 Пригласить</button>
     <button id="copyInviteBtn" class="ghost" type="button">📋 Копировать</button>
   </div>
+  <div class="invite-qr-card">
+    <canvas id="inviteQr" class="invite-qr" width="240" height="240" role="img" aria-label="QR-код для входа в комнату"></canvas>
+    <div class="invite-qr-info">
+      <h3>Вход по QR-коду</h3>
+      <p>Наведите камеру телефона — ссылка на комнату откроется сразу.</p>
+      <p id="inviteQrStatus" class="hint" aria-live="polite"></p>
+    </div>
+  </div>
   <details class="invite-details">
     <summary>Ссылка-приглашение</summary>
     <input id="inviteLink" type="text" readonly aria-label="Ссылка-приглашение">
@@ -236,6 +244,13 @@
     </div>
     <button id="gameMenuBtn" class="icon-btn" type="button" aria-label="Меню игры" title="Меню игры">⋯</button>
   </header>
+
+  <div id="gamePhaseStepper" class="phase-stepper" aria-label="Этапы партии">
+    <span class="phase-step" data-step="story"><i>1</i> История</span>
+    <span class="phase-step" data-step="reveal"><i>2</i> Раскрытие</span>
+    <span class="phase-step" data-step="vote"><i>3</i> Голосования</span>
+    <span class="phase-step" data-step="ended"><i>4</i> Финал</span>
+  </div>
 
   <div id="hostOfflineBanner" class="banner warn" hidden>
     ⏸️ Хост не в сети — игра ждёт его возвращения. Если хост закрыл вкладку, попросите его открыть игру снова по той же ссылке.
