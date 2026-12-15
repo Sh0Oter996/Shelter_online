@@ -4,18 +4,22 @@ import {
     POOLS,
     AGE_CATEGORIES,
     HEALTH_CATEGORIES,
-    DEFAULT_GENERATION
+    DEFAULT_GENERATION,
+    REVEALABLE_FIELDS
 } from '../config.js';
 import { computeVotePlan, parseManualVotePlan } from '../game/engine.js';
 import { $, toast, escapeHtml, isOnline, copyText, shareLink } from './dom.js';
+import qrcode from '../vendor/qrcode.js';
 
 let handlers = null;
 let eventsBound = false;
 let formInitializedFor = null;
 let renderedQuotaRoundsKey = null;
 let currentLobbyTab = 'players';
+let lastQrUrl = null;
 
 const LOBBY_TABS = ['players', 'settings'];
+const MANUAL_VOTE_MAX_ROUNDS = REVEALABLE_FIELDS.length;
 
 export function initLobby(options) {
     handlers = options;
@@ -249,7 +253,7 @@ function parseRounds(value) {
         String(value || '')
             .split(',')
             .map(item => parseInt(item.trim(), 10))
-            .filter(item => Number.isFinite(item) && item >= 1 && item <= 11)
+            .filter(item => Number.isFinite(item) && item >= 1 && item <= MANUAL_VOTE_MAX_ROUNDS)
     )].sort((a, b) => a - b);
 }
 
@@ -278,7 +282,7 @@ function renderVoteQuotaRows(seed = null, force = false) {
 
     const container = $('lobbyVoteQuotas');
     if (rounds.length === 0) {
-        container.innerHTML = '<p class="hint">Укажите хотя бы один раунд от 1 до 11.</p>';
+        container.innerHTML = `<p class="hint">Укажите хотя бы один раунд от 1 до ${MANUAL_VOTE_MAX_ROUNDS}.</p>`;
         updateVoteHint();
         return;
     }
@@ -407,11 +411,56 @@ function collectStartSettings() {
     };
 }
 
-export function renderLobby(app) {
-    if (!app || !app.meta) return;
+function renderInviteQr(url) {
+    const canvas = $('inviteQr');
+    const status = $('inviteQrStatus');
+    if (!canvas || !status) return;
+    if (!url) {
+        status.textContent = 'Ссылка появится после создания комнаты.';
+        canvas.hidden = true;
+        return;
+    }
+    if (url === lastQrUrl && !canvas.hidden) return;
+
+    try {
+        const qr = qrcode(0, 'M');
+        qr.addData(url);
+        qr.make();
+
+        const count = qr.getModuleCount();
+        const quiet = 4;
+        const cell = Math.max(5, Math.floor(260 / (count + quiet * 2)));
+        const size = (count + quiet * 2) * cell;
+        canvas.width = size;
+        canvas.height = size;
+        canvas.hidden = false;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = '#07101f';
+        for (let row = 0; row < count; row += 1) {
+            for (let col = 0; col < count; col += 1) {
+                if (qr.isDark(row, col)) {
+                    ctx.fillRect((col + quiet) * cell, (row + quiet) * cell, cell, cell);
+                }
+            }
+        }
+        canvas.dataset.url = url;
+        status.textContent = 'Код обновляется вместе со ссылкой-приглашением.';
+        lastQrUrl = url;
+    } catch (error) {
+        canvas.hidden = true;
+        status.textContent = 'QR-код не удалось построить — скопируйте ссылку-приглашение.';
+        lastQrUrl = null;
+    }
+}
+
+export function renderLobby(app) {    if (!app || !app.meta) return;
     const code = app.code;
     $('lobbyCode').textContent = code;
-    $('inviteLink').value = app.buildInviteLink ? app.buildInviteLink() : '';
+    const inviteUrl = app.buildInviteLink ? app.buildInviteLink() : '';
+    $('inviteLink').value = inviteUrl;
+    renderInviteQr(inviteUrl);
     $('lobbyCount').textContent = '';
 
     const members = sortedMembers(app.members);
