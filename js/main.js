@@ -136,8 +136,8 @@ async function connect(mode) {
 
     try {
         const backend = mode === 'local'
-            ? await createLocalBackend()
-            : await createFirebaseBackend();
+            ? await withTimeout(createLocalBackend(), 15000, 'Локальный режим не запустился за 15 секунд. Обновите страницу.')
+            : await withTimeout(createFirebaseBackend(), 25000, 'Не удалось подключиться к Firebase за 25 секунд. Проверьте интернет, Anonymous Auth и конфигурацию Firebase.');
 
         app.backend = backend;
         app.uid = backend.uid;
@@ -148,7 +148,11 @@ async function connect(mode) {
                 ? 'Локальный режим: игра работает между вкладками одного браузера'
                 : 'Firebase: игра синхронизируется через интернет');
 
-        const resumed = await tryResumeRoom(mode);
+        const resumed = await withTimeout(
+            tryResumeRoom(mode),
+            25000,
+            'Не удалось восстановить комнату за 25 секунд. Проверьте интернет и попробуйте войти заново.'
+        );
         if (!resumed) {
             showScreen('homeScreen');
             prefillJoin(new URLSearchParams(location.search).get('room'));
@@ -165,6 +169,16 @@ function friendlyError(error) {
         return 'firebase-config.js не заполнен: нужны apiKey, projectId и databaseURL.';
     }
     return error.message || String(error);
+}
+
+function withTimeout(promise, ms, message) {
+    let timer = null;
+    const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), ms);
+    });
+    return Promise.race([promise, timeout]).finally(() => {
+        if (timer) clearTimeout(timer);
+    });
 }
 
 function enterLocalMode() {
