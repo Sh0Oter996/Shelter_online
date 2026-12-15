@@ -1,6 +1,6 @@
 'use strict';
 
-import { FIELDS, REVEALABLE_FIELDS, RESOURCE_META, CUSTOM_MARKER } from '../config.js';
+import { FIELDS, REVEALABLE_FIELDS, ACTIVE_GROUPS, RESOURCE_META, CUSTOM_MARKER } from '../config.js';
 import {
     $, escapeHtml, openModal, closeModal, toast, copyText, shareLink,
     phaseLabel, isOnline, isStale
@@ -293,6 +293,17 @@ export function renderGame(app) {
     const badge = $('gamePhase');
     badge.textContent = phaseLabel(phase);
     badge.className = `phase-badge phase-${phase}`;
+
+    const activeStep = phase === 'ended' ? 'ended'
+        : phase === 'reveal' ? 'reveal'
+            : (phase === 'vote' || phase === 'vote-result' || phase === 'decider') ? 'vote'
+                : 'story';
+    document.querySelectorAll('#gamePhaseStepper [data-step]').forEach(step => {
+        const active = step.dataset.step === activeStep;
+        step.classList.toggle('active', active);
+        if (active) step.setAttribute('aria-current', 'step');
+        else step.removeAttribute('aria-current');
+    });
 
     const isHost = app.meta.hostUid === app.uid;
     $('hostRestartBtn').hidden = !isHost || !app.state ||
@@ -604,17 +615,20 @@ function ownCardPanel(app, compact = false) {
         const revealed = !!player.revealed[field.key];
         const value = displayValue(field, player);
         const canReveal = myTurn && alive && !revealed;
+        const active = field.category === 'active';
+        const activeQualifies = active && (ACTIVE_GROUPS[field.key]?.values || []).includes(player[field.key]);
+        const fieldLabel = `${active ? '⚙️ ' : ''}${field.label}${activeQualifies ? ' · открывает' : ''}`;
 
         if (canReveal) {
-            return `<button type="button" class="trait trait-button ${player[field.key] === CUSTOM_MARKER ? 'custom' : ''}"
+            return `<button type="button" class="trait trait-button ${active ? 'active-trait' : ''} ${player[field.key] === CUSTOM_MARKER ? 'custom' : ''}"
                 data-action="reveal" data-key="${field.key}">
-                <span class="label">${escapeHtml(field.label)} · раскрыть</span>
+                <span class="label">${escapeHtml(fieldLabel)} · раскрыть</span>
                 <span class="value${valueClass(value)}">${escapeHtml(value)}</span>
             </button>`;
         }
 
-        return `<div class="trait ${revealed ? 'revealed' : 'unrevealed'}">
-            <span class="label">${escapeHtml(field.label)}${revealed ? '' : ' · скрыто от других'}</span>
+        return `<div class="trait ${active ? 'active-trait' : ''} ${revealed ? 'revealed' : 'unrevealed'}">
+            <span class="label">${escapeHtml(fieldLabel)}${revealed ? '' : ' · скрыто от других'}</span>
             <span class="value${valueClass(value)}">${escapeHtml(value)}</span>
         </div>`;
     }).join('');
@@ -675,7 +689,7 @@ function ownCardPanel(app, compact = false) {
             ? `<p class="hint strong-hint">Ваш ход: нажмите на одну характеристику, чтобы раскрыть её для всех.</p>`
             : `<p class="hint">Свои значения видите только вы. Сейчас ${state.currentName ? `ходит <b>${escapeHtml(state.currentName)}</b>` : 'идёт голосование'}.</p>`;
 
-    const traitsBlock = `<div class="traits-grid">${traits}</div>`;
+    const traitsBlock = `<div class="trait-category-note">⚙️ Активные характеристики — ремонт, медицина, выживание и бой — помогают открывать и чинить комнаты.</div><div class="traits-grid">${traits}</div>`;
     const secretBlocks = `${actionBlock}${conditionBlock}${bonus}${abilityBlock}`;
 
     return `<div class="card own-card ${compact ? 'compact' : ''}">
@@ -861,7 +875,7 @@ function renderPlayersContent(app) {
         const values = player.values || {};
         const lines = FIELDS
             .filter(field => Object.prototype.hasOwnProperty.call(values, field.key))
-            .map(field => `<div>• ${escapeHtml(field.label)}: <b>${escapeHtml(displayValue(field, values))}</b></div>`);
+            .map(field => `<div>• ${field.category === 'active' ? '⚙️ ' : ''}${escapeHtml(field.label)}: <b>${escapeHtml(displayValue(field, values))}</b></div>`);
 
         if (player.uid === app.uid && app.hand && app.hand.player) {
             const bonus = toArray(app.hand.player.bonusLuggage);
@@ -959,7 +973,7 @@ function renderStoryContent(app) {
                 ? '<div class="room-note ok">Открыта: подходящий игрок прошёл в бункер.</div>'
                 : '<div class="room-note bad">Закрыта: подходящий игрок не прошёл в бункер.</div>';
         } else {
-            note = '<div class="room-note">В игре есть игрок, способный открыть комнату по профессии, навыку или факту. Она откроется в финале, если он пройдёт в бункер.</div>';
+            note = '<div class="room-note">В игре есть игрок, способный открыть комнату по профессии, навыку, факту или активному умению. Она откроется в финале, если он пройдёт в бункер.</div>';
         }
 
         return `<div class="room-card ${escapeHtml(status)}">
@@ -1025,6 +1039,38 @@ function endingPanel(app) {
     const table = ending.table || {};
     const base = table.base || {};
     const finalResources = table.resources || {};
+    const ageSummary = ending.ageSummary || {};
+    const balance = ending.balance || {};
+    const balanceChecks = toArray(balance.checks);
+    const survivorAges = toArray(ending.survivorAges);
+
+    const exitAgeText = survivorAges.length
+        ? survivorAges.map(item => `${item.name}: ${item.exitAge} лет (на старте ${item.startAge})`).join('; ')
+        : 'нет выживших';
+
+    const ageBlock = ageSummary.plannedYears
+        ? `<div class="age-summary">
+            <h4>🕰️ Возраст после срока в бункере</h4>
+            <p><b>Планируемое время:</b> ${escapeHtml(ending.plannedStay || `${ageSummary.plannedYears} лет`)}</p>
+            <p><b>Возраст на выходе:</b> ${escapeHtml(exitAgeText)}</p>
+            <p><b>Средний возраст:</b> ${ageSummary.averageExitAge} лет · <b>Младший:</b> ${ageSummary.youngestExitAge} · <b>Старший:</b> ${ageSummary.oldestExitAge}</p>
+            <p><b>Способны поддерживать бункер (до 65 лет):</b> ${ageSummary.workingAgeCount} · <b>Пожилые (70+):</b> ${ageSummary.elderlyCount}</p>
+        </div>`
+        : '';
+
+    const balanceBlock = balanceChecks.length
+        ? `<div class="balance-box">
+            <h4>⚖️ Почему такой финал</h4>
+            <div class="balance-grid">${balanceChecks.map(check => `<div class="balance-check ${check.ok ? 'ok' : 'fail'}">
+                <span class="balance-mark">${check.ok ? '✓' : '✕'}</span>
+                <span class="balance-label">${escapeHtml(check.label)}</span>
+                <span class="balance-value"><b>${escapeHtml(check.value)}</b></span>
+                <span class="balance-need">нужно: ${escapeHtml(check.need)}</span>
+            </div>`).join('')}</div>
+            ${balance.collapsed ? '<p class="balance-note bad">Бункер не прошёл базовую проверку выживания.</p>' : ''}
+            ${balance.demographicCollapse ? '<p class="balance-note bad">После срока в бункере не осталось достаточно молодых людей, чтобы поддерживать его дальше.</p>' : ''}
+        </div>`
+        : '';
 
     const tableRows = Object.keys(RESOURCE_META).map(key => {
         const meta = RESOURCE_META[key];
@@ -1046,12 +1092,12 @@ function endingPanel(app) {
     const playersHtml = toArray(ending.players).map(player => {
         const fields = toArray(player.fields).map(field =>
             field.revealed
-                ? `• ${escapeHtml(field.label)}: <b>${escapeHtml(field.value)}</b>`
-                : `<span class="hidden-trait">• ${escapeHtml(field.label)}: ${escapeHtml(field.value)}</span>`
+                ? `• ${field.category === 'active' ? '⚙️ ' : ''}${escapeHtml(field.label)}: <b>${escapeHtml(field.value)}</b>`
+                : `<span class="hidden-trait">• ${field.category === 'active' ? '⚙️ ' : ''}${escapeHtml(field.label)}: ${escapeHtml(field.value)}</span>`
         ).join('<br>');
 
         return `<div class="final-player ${player.alive ? 'survivor' : 'eliminated'}">
-            <b class="player-tag">${escapeHtml(player.name)}</b>${player.alive ? ' 🟢 прошёл в бункер' : ' 🔴 изгнан'}:<br>
+            <b class="player-tag">${escapeHtml(player.name)}</b>${player.alive ? ` 🟢 прошёл в бункер${player.exitAge != null ? ` · возраст на выходе: ${player.exitAge}` : ''}` : ' 🔴 изгнан'}:<br>
             ${fields}
             <span class="final-extra">🃏 Карта: ${escapeHtml(player.actionText)} · 🎴 Условие: ${escapeHtml(player.conditionText)} · 🎒 Бонус: ${escapeHtml(player.bonusText)}</span>
         </div>`;
@@ -1066,6 +1112,8 @@ function endingPanel(app) {
             <p><b>Сценарий:</b> ${escapeHtml(ending.scenarioTitle || '')}</p>
             <p><b>Прошли в бункер:</b> ${toArray(ending.survivors).map(escapeHtml).join(', ') || 'никто'}</p>
             <p><b>Изгнаны:</b> ${toArray(ending.eliminated).map(escapeHtml).join(', ') || 'никого не изгнали'}</p>
+            ${ageBlock}
+            ${balanceBlock}
 
             <h4>Параметры бункера</h4>
             <table class="param-table">
