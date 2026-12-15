@@ -372,6 +372,29 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+<script>
+(function () {
+    function loadingFailed(message) {
+        var screen = document.getElementById('loadingScreen');
+        var text = document.getElementById('loadingText');
+        if (!screen || !screen.classList.contains('active')) return;
+        if (text && !text.textContent.trim()) text.textContent = message;
+    }
+    window.addEventListener('error', function (event) {
+        var filename = String((event && event.filename) || '');
+        var isScript = event && event.target && event.target.tagName === 'SCRIPT';
+        if (isScript || /\.js(\?|$)/.test(filename)) {
+            loadingFailed('Не удалось загрузить часть игры. Обновите страницу через Ctrl+F5 и проверьте, что на GitHub загружена папка js/vendor. Подробности — в консоли браузера (F12).');
+        }
+    }, true);
+    window.addEventListener('unhandledrejection', function () {
+        loadingFailed('Не удалось запустить игру. Обновите страницу через Ctrl+F5. Если не помогает — откройте консоль браузера (F12).');
+    });
+    setTimeout(function () {
+        loadingFailed('Загрузка задерживается. Проверьте интернет и обновите страницу через Ctrl+F5. Если ошибка повторяется — откройте консоль браузера (F12).');
+    }, 15000);
+})();
+</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
