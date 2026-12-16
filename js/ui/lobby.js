@@ -4,8 +4,7 @@ import {
     POOLS,
     AGE_CATEGORIES,
     HEALTH_CATEGORIES,
-    DEFAULT_GENERATION,
-    REVEALABLE_FIELDS
+    DEFAULT_GENERATION
 } from '../config.js';
 import { computeVotePlan, parseManualVotePlan } from '../game/engine.js';
 import { $, toast, escapeHtml, isOnline, copyText, shareLink } from './dom.js';
@@ -15,25 +14,7 @@ let eventsBound = false;
 let formInitializedFor = null;
 let renderedQuotaRoundsKey = null;
 let currentLobbyTab = 'players';
-let lastQrUrl = null;
-let qrCodePromise = null;
-
-// QR-библиотека загружается отдельно: если файл js/vendor/qrcode.js ещё не
-// загружен на хостинг или недоступен, вся игра всё равно должна открыться.
-function loadQrCode() {
-    if (!qrCodePromise) {
-        qrCodePromise = import('../vendor/qrcode.js')
-            .then(module => module.default || module.qrcode)
-            .catch(error => {
-                qrCodePromise = null;
-                throw error;
-            });
-    }
-    return qrCodePromise;
-}
-
 const LOBBY_TABS = ['players', 'settings'];
-const MANUAL_VOTE_MAX_ROUNDS = REVEALABLE_FIELDS.length;
 
 export function initLobby(options) {
     handlers = options;
@@ -267,7 +248,7 @@ function parseRounds(value) {
         String(value || '')
             .split(',')
             .map(item => parseInt(item.trim(), 10))
-            .filter(item => Number.isFinite(item) && item >= 1 && item <= MANUAL_VOTE_MAX_ROUNDS)
+            .filter(item => Number.isFinite(item) && item >= 1 && item <= 11)
     )].sort((a, b) => a - b);
 }
 
@@ -296,7 +277,7 @@ function renderVoteQuotaRows(seed = null, force = false) {
 
     const container = $('lobbyVoteQuotas');
     if (rounds.length === 0) {
-        container.innerHTML = `<p class="hint">Укажите хотя бы один раунд от 1 до ${MANUAL_VOTE_MAX_ROUNDS}.</p>`;
+        container.innerHTML = '<p class="hint">Укажите хотя бы один раунд от 1 до 11.</p>';
         updateVoteHint();
         return;
     }
@@ -425,61 +406,11 @@ function collectStartSettings() {
     };
 }
 
-async function renderInviteQr(url) {
-    const canvas = $('inviteQr');
-    const status = $('inviteQrStatus');
-    if (!canvas || !status) return;
-    if (!url) {
-        status.textContent = 'Ссылка появится после создания комнаты.';
-        canvas.hidden = true;
-        return;
-    }
-    if (url === lastQrUrl && !canvas.hidden) return;
-
-    try {
-        const qrcode = await loadQrCode();
-        // Пока модуль загружался, ссылка могла смениться — не рисуем старый код.
-        if ($('inviteQr') !== canvas || $('inviteLink').value !== url) return;
-
-        const qr = qrcode(0, 'M');
-        qr.addData(url);
-        qr.make();
-
-        const count = qr.getModuleCount();
-        const quiet = 4;
-        const cell = Math.max(5, Math.floor(260 / (count + quiet * 2)));
-        const size = (count + quiet * 2) * cell;
-        canvas.width = size;
-        canvas.height = size;
-        canvas.hidden = false;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, size, size);
-        ctx.fillStyle = '#07101f';
-        for (let row = 0; row < count; row += 1) {
-            for (let col = 0; col < count; col += 1) {
-                if (qr.isDark(row, col)) {
-                    ctx.fillRect((col + quiet) * cell, (row + quiet) * cell, cell, cell);
-                }
-            }
-        }
-        canvas.dataset.url = url;
-        status.textContent = 'Код обновляется вместе со ссылкой-приглашением.';
-        lastQrUrl = url;
-    } catch (error) {
-        canvas.hidden = true;
-        status.textContent = 'QR-код не загрузился. Проверьте файл js/vendor/qrcode.js — ссылку можно скопировать вручную.';
-        lastQrUrl = null;
-        console.warn('Не удалось загрузить QR-библиотеку', error);
-    }
-}
-
-export function renderLobby(app) {    if (!app || !app.meta) return;
+export function renderLobby(app) {
+    if (!app || !app.meta) return;
     const code = app.code;
     $('lobbyCode').textContent = code;
-    const inviteUrl = app.buildInviteLink ? app.buildInviteLink() : '';
-    $('inviteLink').value = inviteUrl;
-    renderInviteQr(inviteUrl);
+    $('inviteLink').value = app.buildInviteLink ? app.buildInviteLink() : '';
     $('lobbyCount').textContent = '';
 
     const members = sortedMembers(app.members);
