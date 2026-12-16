@@ -1,6 +1,6 @@
 'use strict';
 
-import { FIELDS, REVEALABLE_FIELDS, ACTIVE_GROUPS, RESOURCE_META, CUSTOM_MARKER } from '../config.js';
+import { FIELDS, REVEALABLE_FIELDS, RESOURCE_META, CUSTOM_MARKER } from '../config.js';
 import {
     $, escapeHtml, openModal, closeModal, toast, copyText, shareLink,
     phaseLabel, isOnline, isStale
@@ -293,17 +293,6 @@ export function renderGame(app) {
     const badge = $('gamePhase');
     badge.textContent = phaseLabel(phase);
     badge.className = `phase-badge phase-${phase}`;
-
-    const activeStep = phase === 'ended' ? 'ended'
-        : phase === 'reveal' ? 'reveal'
-            : (phase === 'vote' || phase === 'vote-result' || phase === 'decider') ? 'vote'
-                : 'story';
-    document.querySelectorAll('#gamePhaseStepper [data-step]').forEach(step => {
-        const active = step.dataset.step === activeStep;
-        step.classList.toggle('active', active);
-        if (active) step.setAttribute('aria-current', 'step');
-        else step.removeAttribute('aria-current');
-    });
 
     const isHost = app.meta.hostUid === app.uid;
     $('hostRestartBtn').hidden = !isHost || !app.state ||
@@ -615,20 +604,17 @@ function ownCardPanel(app, compact = false) {
         const revealed = !!player.revealed[field.key];
         const value = displayValue(field, player);
         const canReveal = myTurn && alive && !revealed;
-        const active = field.category === 'active';
-        const activeQualifies = active && (ACTIVE_GROUPS[field.key]?.values || []).includes(player[field.key]);
-        const fieldLabel = `${active ? '⚙️ ' : ''}${field.label}${activeQualifies ? ' · открывает' : ''}`;
 
         if (canReveal) {
-            return `<button type="button" class="trait trait-button ${active ? 'active-trait' : ''} ${player[field.key] === CUSTOM_MARKER ? 'custom' : ''}"
+            return `<button type="button" class="trait trait-button ${player[field.key] === CUSTOM_MARKER ? 'custom' : ''}"
                 data-action="reveal" data-key="${field.key}">
-                <span class="label">${escapeHtml(fieldLabel)} · раскрыть</span>
+                <span class="label">${escapeHtml(field.label)} · раскрыть</span>
                 <span class="value${valueClass(value)}">${escapeHtml(value)}</span>
             </button>`;
         }
 
-        return `<div class="trait ${active ? 'active-trait' : ''} ${revealed ? 'revealed' : 'unrevealed'}">
-            <span class="label">${escapeHtml(fieldLabel)}${revealed ? '' : ' · скрыто от других'}</span>
+        return `<div class="trait ${revealed ? 'revealed' : 'unrevealed'}">
+            <span class="label">${escapeHtml(field.label)}${revealed ? '' : ' · скрыто от других'}</span>
             <span class="value${valueClass(value)}">${escapeHtml(value)}</span>
         </div>`;
     }).join('');
@@ -689,7 +675,7 @@ function ownCardPanel(app, compact = false) {
             ? `<p class="hint strong-hint">Ваш ход: нажмите на одну характеристику, чтобы раскрыть её для всех.</p>`
             : `<p class="hint">Свои значения видите только вы. Сейчас ${state.currentName ? `ходит <b>${escapeHtml(state.currentName)}</b>` : 'идёт голосование'}.</p>`;
 
-    const traitsBlock = `<div class="trait-category-note">⚙️ Активные характеристики — ремонт, медицина, выживание и бой — помогают открывать и чинить комнаты.</div><div class="traits-grid">${traits}</div>`;
+    const traitsBlock = `<div class="traits-grid">${traits}</div>`;
     const secretBlocks = `${actionBlock}${conditionBlock}${bonus}${abilityBlock}`;
 
     return `<div class="card own-card ${compact ? 'compact' : ''}">
@@ -875,7 +861,7 @@ function renderPlayersContent(app) {
         const values = player.values || {};
         const lines = FIELDS
             .filter(field => Object.prototype.hasOwnProperty.call(values, field.key))
-            .map(field => `<div>• ${field.category === 'active' ? '⚙️ ' : ''}${escapeHtml(field.label)}: <b>${escapeHtml(displayValue(field, values))}</b></div>`);
+            .map(field => `<div>• ${escapeHtml(field.label)}: <b>${escapeHtml(displayValue(field, values))}</b></div>`);
 
         if (player.uid === app.uid && app.hand && app.hand.player) {
             const bonus = toArray(app.hand.player.bonusLuggage);
@@ -973,7 +959,7 @@ function renderStoryContent(app) {
                 ? '<div class="room-note ok">Открыта: подходящий игрок прошёл в бункер.</div>'
                 : '<div class="room-note bad">Закрыта: подходящий игрок не прошёл в бункер.</div>';
         } else {
-            note = '<div class="room-note">В игре есть игрок, способный открыть комнату по профессии, навыку, факту или активному умению. Она откроется в финале, если он пройдёт в бункер.</div>';
+            note = '<div class="room-note">В игре есть игрок, способный открыть комнату по профессии, навыку или факту. Она откроется в финале, если он пройдёт в бункер.</div>';
         }
 
         return `<div class="room-card ${escapeHtml(status)}">
@@ -1092,8 +1078,8 @@ function endingPanel(app) {
     const playersHtml = toArray(ending.players).map(player => {
         const fields = toArray(player.fields).map(field =>
             field.revealed
-                ? `• ${field.category === 'active' ? '⚙️ ' : ''}${escapeHtml(field.label)}: <b>${escapeHtml(field.value)}</b>`
-                : `<span class="hidden-trait">• ${field.category === 'active' ? '⚙️ ' : ''}${escapeHtml(field.label)}: ${escapeHtml(field.value)}</span>`
+                ? `• ${escapeHtml(field.label)}: <b>${escapeHtml(field.value)}</b>`
+                : `<span class="hidden-trait">• ${escapeHtml(field.label)}: ${escapeHtml(field.value)}</span>`
         ).join('<br>');
 
         return `<div class="final-player ${player.alive ? 'survivor' : 'eliminated'}">
