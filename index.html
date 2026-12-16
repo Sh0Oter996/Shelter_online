@@ -145,14 +145,6 @@
     <button id="shareInviteBtn" class="ghost" type="button">🔗 Пригласить</button>
     <button id="copyInviteBtn" class="ghost" type="button">📋 Копировать</button>
   </div>
-  <div class="invite-qr-card">
-    <canvas id="inviteQr" class="invite-qr" width="240" height="240" role="img" aria-label="QR-код для входа в комнату"></canvas>
-    <div class="invite-qr-info">
-      <h3>Вход по QR-коду</h3>
-      <p>Наведите камеру телефона — ссылка на комнату откроется сразу.</p>
-      <p id="inviteQrStatus" class="hint" aria-live="polite"></p>
-    </div>
-  </div>
   <details class="invite-details">
     <summary>Ссылка-приглашение</summary>
     <input id="inviteLink" type="text" readonly aria-label="Ссылка-приглашение">
@@ -244,13 +236,6 @@
     </div>
     <button id="gameMenuBtn" class="icon-btn" type="button" aria-label="Меню игры" title="Меню игры">⋯</button>
   </header>
-
-  <div id="gamePhaseStepper" class="phase-stepper" aria-label="Этапы партии">
-    <span class="phase-step" data-step="story"><i>1</i> История</span>
-    <span class="phase-step" data-step="reveal"><i>2</i> Раскрытие</span>
-    <span class="phase-step" data-step="vote"><i>3</i> Голосования</span>
-    <span class="phase-step" data-step="ended"><i>4</i> Финал</span>
-  </div>
 
   <div id="hostOfflineBanner" class="banner warn" hidden>
     ⏸️ Хост не в сети — игра ждёт его возвращения. Если хост закрыл вкладку, попросите его открыть игру снова по той же ссылке.
@@ -372,29 +357,6 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script>
-(function () {
-    function loadingFailed(message) {
-        var screen = document.getElementById('loadingScreen');
-        var text = document.getElementById('loadingText');
-        if (!screen || !screen.classList.contains('active')) return;
-        if (text && !text.textContent.trim()) text.textContent = message;
-    }
-    window.addEventListener('error', function (event) {
-        var filename = String((event && event.filename) || '');
-        var isScript = event && event.target && event.target.tagName === 'SCRIPT';
-        if (isScript || /\.js(\?|$)/.test(filename)) {
-            loadingFailed('Не удалось загрузить часть игры. Обновите страницу через Ctrl+F5 и проверьте, что на GitHub загружена папка js/vendor. Подробности — в консоли браузера (F12).');
-        }
-    }, true);
-    window.addEventListener('unhandledrejection', function () {
-        loadingFailed('Не удалось запустить игру. Обновите страницу через Ctrl+F5. Если не помогает — откройте консоль браузера (F12).');
-    });
-    setTimeout(function () {
-        loadingFailed('Загрузка задерживается. Проверьте интернет и обновите страницу через Ctrl+F5. Если ошибка повторяется — откройте консоль браузера (F12).');
-    }, 15000);
-})();
-</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
