@@ -26,7 +26,12 @@ const FACT_POOL = [
     'Умеет разводить огонь', 'Знает съедобные растения', 'Собирал радиоприёмники',
     'Работал на стройке', 'Имел собственный бизнес', 'Выжил в аварии',
     'Умеет шить и чинить одежду', 'Занимался дайвингом', 'Был водителем-дальнобойщиком',
-    'Работал системным администратором'
+    'Работал системным администратором', 'Служил в МЧС', 'Был военным медиком', 'Работал в аптеке',
+    'Работал на электростанции', 'Чинил насосы', 'Работал сварщиком', 'Собирал компьютеры', 'Был радиолюбителем',
+    'Ловил рыбу с детства', 'Выращивал овощи', 'Служил в полиции', 'Был телохранителем', 'Работал медбратом',
+    'Учился на инженера', 'Работал в шахте', 'Занимался подводным плаванием', 'Был в стройотряде',
+    'Ремонтировал автомобили', 'Работал в лаборатории', 'Умеет управлять генератором', 'Прошёл курсы первой помощи',
+    'Служил на подводной лодке'
 ];
 
 // Факты о прошлом, которые могут заменить профессию или навык при открытии
@@ -34,11 +39,11 @@ const FACT_POOL = [
 // расширять и они не расходились между сценариями.
 // Значения должны присутствовать в FACT_POOL.
 const FACT_GROUPS = {
-    medical: ['Бывший врач скорой', 'Был спасателем', 'Донор крови'],
-    tech: ['Умеет чинить технику', 'Собирал радиоприёмники', 'Работал на стройке'],
-    security: ['Служил в армии', 'Работал в охране', 'Был в тюрьме'],
-    code: ['Работал системным администратором', 'Собирал радиоприёмники', 'Умеет чинить технику'],
-    radio: ['Собирал радиоприёмники', 'Умеет чинить технику']
+    medical: ['Бывший врач скорой', 'Был спасателем', 'Донор крови', 'Служил в МЧС', 'Был военным медиком', 'Работал в аптеке', 'Работал медбратом', 'Прошёл курсы первой помощи', 'Работал в лаборатории'],
+    tech: ['Умеет чинить технику', 'Собирал радиоприёмники', 'Работал на стройке', 'Работал на электростанции', 'Чинил насосы', 'Работал сварщиком', 'Учился на инженера', 'Работал в шахте', 'Занимался подводным плаванием', 'Был в стройотряде', 'Ремонтировал автомобили', 'Умеет управлять генератором'],
+    security: ['Служил в армии', 'Работал в охране', 'Был в тюрьме', 'Служил в МЧС', 'Служил в полиции', 'Был телохранителем', 'Служил на подводной лодке'],
+    code: ['Работал системным администратором', 'Собирал радиоприёмники', 'Умеет чинить технику', 'Собирал компьютеры'],
+    radio: ['Собирал радиоприёмники', 'Умеет чинить технику', 'Был радиолюбителем', 'Собирал компьютеры']
 };
 
 // Группы профессий и навыков для условий комнат.
@@ -48,18 +53,19 @@ const FACT_GROUPS = {
 // Поля text в условиях комнат оставлены как резервное описание; интерфейс
 // строит текст из групп, чтобы правки сразу отображались игрокам.
 const PROFESSION_GROUPS = {
-    medical: ['Хирург', 'Биолог', 'Психолог'],
-    clinical: ['Хирург', 'Биолог'],
-    tech: ['Инженер', 'Электрик', 'Механик'],
-    security: ['Охранник', 'Спецназовец', 'Сапёр', 'Мент'],
-    code: ['Хакер', 'Программист']
+    medical: ['Хирург', 'Биолог', 'Психолог', 'Медсестра', 'Фельдшер', 'Врач скорой помощи', 'Санитар', 'Химик', 'Биоинженер', 'Ветеринар', 'Спасатель'],
+    clinical: ['Хирург', 'Биолог', 'Медсестра', 'Фельдшер', 'Врач скорой помощи', 'Санитар', 'Химик', 'Биоинженер', 'Ветеринар', 'Спасатель'],
+    tech: ['Инженер', 'Электрик', 'Механик', 'Сантехник', 'Сварщик', 'Плотник', 'Радиоинженер', 'Энергетик', 'Электромонтёр', 'Машинист насосных установок'],
+    security: ['Охранник', 'Спецназовец', 'Сапёр', 'Мент', 'Спасатель', 'Пожарный', 'Криминалист', 'Оружейник', 'Водолаз'],
+    code: ['Хакер', 'Программист', 'Системный администратор', 'Радиоинженер']
 };
 
 const SKILL_GROUPS = {
-    medical: ['Первая помощь'],
-    security: ['Взлом замков'],
-    code: ['Программирование'],
-    radio: ['Радиосвязь', 'Программирование']
+    medical: ['Первая помощь', 'Медицинская практика', 'Уход за больными'],
+    security: ['Взлом замков', 'Сапёрное дело', 'Стрельба', 'Следопытство', 'Вязание узлов'],
+    code: ['Программирование', 'Администрирование'],
+    radio: ['Радиосвязь', 'Программирование', 'Ремонт техники', 'Электрика', 'Администрирование'],
+    tech: ['Ремонт техники', 'Электрика', 'Сантехника', 'Сварка', 'Строительство', 'Вождение', 'Очистка воды']
 };
 
 const POOLS = {
@@ -67,7 +73,9 @@ const POOLS = {
         "Гимнаст", "Повар", "Психолог", "Электрик", "Механик", "Биолог", "Диджей", "Спецназовец", "МЧСник",
         "Блогер", "Священник", "Рэпер", "Инфоцыган", "Хакер", "Астролог", "Трейдер", "Модель", "Дизайнер",
         "Переводчик", "Геолог", "Пилот истребителя", "Стриптизёрша", "Вышибала", "Шахтер", "Курьер", "Мент",
-        "Программист"],
+        "Программист", "Медсестра", "Фельдшер", "Врач скорой помощи", "Санитар", "Химик", "Биоинженер", "Ветеринар",
+        "Сантехник", "Сварщик", "Плотник", "Радиоинженер", "Энергетик", "Электромонтёр", "Машинист насосных установок",
+        "Спасатель", "Пожарный", "Криминалист", "Оружейник", "Водолаз", "Системный администратор", "Агроном"],
 
     sex: ["Мужчина", "Женщина"],
 
@@ -91,40 +99,14 @@ const POOLS = {
         "Фобофобия", "Эргофобия", "Эйсоптрофобия", "Погонофобия", "Монофобия", "Аэрофобия", "Эротофобия", "Таргетпаника", "Дисморфофобия"],
 
     skill: ["Первая помощь", "Взлом замков", "Радиосвязь", "Охота", "Кулинария", "Ориентирование", "Программирование", "Управление самолётом",
-        "Фотографическая память", "Акробатика", "Каллиграфия", "Метание ножей", "Шитьё", "Знает Династию наизусть", "Не восприимчив к алкоголю"],
+        "Фотографическая память", "Акробатика", "Каллиграфия", "Метание ножей", "Шитьё", "Знает Династию наизусть", "Не восприимчив к алкоголю",
+        "Ремонт техники", "Электрика", "Сантехника", "Сварка", "Медицинская практика", "Уход за больными", "Администрирование",
+        "Сапёрное дело", "Стрельба", "Следопытство", "Очистка воды", "Огородничество", "Вязание узлов", "Строительство", "Вождение", "Рыбалка"],
 
     character: ["Общительный", "Замкнутый", "Стрессоустойчивый", "Пофигист", "Вспыльчивый", "Доброжелательный", "Скромный", "Самокритичный",
         "Пацифист", "Гордый", "Трудолюбивый", "Ленивый", "Ответственный", "Безответственный", "Меркантильный", "Цундере", "Пикми", "Нормис",
         "Нефор", "Педантичный", "Оптимист", "Пессимист", "Реалист", "Щедрый", "Верный", "Вежливый", "Эмпатичный", "Эгоистичный", "Лицемер",
         "Пунктуальный", "Хозяйственный", "Отважный", "Бесстрашный", "Трусливый", "Любознательный", "Спонтанный", "Скептик", "Хладнокровный", "Циклоидный", "Застревающий"],
-
-    // Активные характеристики: ими можно открывать и чинить комнаты.
-    repair: ["Мастер на все руки", "Электрик-самоучка", "Сантехник", "Сварщик", "Сборщик механизмов", "Кустарный инженер",
-        "Плотник", "Каменщик", "Автомеханик", "Ремонтник бытовой техники", "Наладчик станков", "Слесарь", "Монтажник",
-        "Строитель-отделочник", "Паяльщик", "Умеет починить всё"],
-    medical: ["Санитар", "Фельдшер-самоучка", "Домашний диагност", "Травматолог-любитель", "Умеет делать перевязки",
-        "Знает аптечку", "Медсестра без диплома", "Ветеринар-практик", "Спасатель-доброволец", "Донор-активист",
-        "Умеет ставить капельницы", "Знает основы хирургии", "Бывший студент-медик", "Работник аптеки", "Массажист",
-        "Умеет оказывать первую помощь"],
-    survival: ["Опытный турист", "Огородник", "Охотник-следопыт", "Рыболов", "Собиратель трав", "Знаток родников",
-        "Бывалый грибник", "Умеет развести костёр", "Ориентируется по звёздам", "Строитель шалашей", "Заготовитель дров",
-        "Опытный походник", "Знает съедобные коренья", "Умеет очищать воду", "Прирождённый следопыт", "Лесник-любитель"],
-    combat: ["Бывший охранник", "Спортсмен-силовик", "Стрелок-любитель", "Мастер рукопашного боя", "Охотник за головами",
-        "Сапёр-любитель", "Курсант военного училища", "Каратист", "Боксёр", "Фехтовальщик", "Стрелок из пневматики",
-        "Охотник-практик", "Бывший заключённый", "Телохранитель", "Спортсмен-единоборец", "Смотритель тира"],
-
-    // Обычные характеристики: не открывают комнаты, но добавляют атмосферу и влияют на финал.
-    faith: ["Атеист", "Христианин", "Мусульманин", "Буддист", "Иудей", "Скептик", "Агностик", "Православный",
-        "Католик", "Протестант", "Индуист", "Синтоист", "Даосист", "Язычник", "Стоик", "Экзистенциалист",
-        "Материалист", "Вера в науку"],
-    education: ["Начальное", "Среднее", "Среднее специальное", "Неоконченное высшее", "Высшее", "Самоучка", "Два высших",
-        "Учёная степень", "Курсы переподготовки", "Профессиональное училище", "Вечерняя школа", "Интернат",
-        "Домашнее обучение", "Военное училище", "Медицинское училище", "Технический колледж"],
-    family: ["Одинокий", "Женат/замужем", "Есть дети", "Многодетный", "Сирота", "Опекун", "Разведён(а)", "Вдова/вдовец",
-        "Есть брат/сестра", "Большая семья", "Ждёт ребёнка", "Потерял семью", "Приёмный родитель", "Единственный ребёнок",
-        "Живёт с родителями", "Семья за границей"],
-    music: ["Рок", "Классика", "Джаз", "Хип-хоп", "Фолк", "Электроника", "Шансон", "Тишина", "Поп", "Метал", "Блюз",
-        "Регги", "Инди", "Панк", "Кантри", "Опера", "Лоу-фай", "Эмбиент"],
 
     luggage1: LUGGAGE_POOL,
     luggage2: LUGGAGE_POOL,
@@ -141,15 +123,7 @@ const FIELDS = [
     { key: 'hobby', label: 'Хобби', customChance: 0.1 },
     { key: 'phobia', label: 'Фобия' },
     { key: 'skill', label: 'Навык', customChance: 0.08 },
-    { key: 'repair', label: 'Ремонт', category: 'active' },
-    { key: 'medical', label: 'Медицина', category: 'active' },
-    { key: 'survival', label: 'Выживание', category: 'active' },
-    { key: 'combat', label: 'Бой', category: 'active' },
     { key: 'character', label: 'Характер', customChance: 0.1 },
-    { key: 'faith', label: 'Вера', category: 'ordinary' },
-    { key: 'education', label: 'Образование', category: 'ordinary' },
-    { key: 'family', label: 'Семья', category: 'ordinary' },
-    { key: 'music', label: 'Любимая музыка', category: 'ordinary' },
     { key: 'luggage1', label: 'Багаж 1', customChance: 0.05 },
     { key: 'luggage2', label: 'Багаж 2', customChance: 0.05 },
     { key: 'fact1', label: 'Факт 1', customChance: 0.07 },
@@ -157,32 +131,6 @@ const FIELDS = [
 ];
 
 const REVEALABLE_FIELDS = FIELDS.filter(f => f.key !== 'profession' && f.key !== 'sex');
-
-// Активные группы — наборы значений активных характеристик, которые могут
-// открывать и чинить комнаты. Комната ссылается на группу, например:
-// active: ['repair', 'survival'].
-const ACTIVE_GROUPS = {
-    repair: {
-        field: 'repair', label: 'Ремонт',
-        values: ['Мастер на все руки', 'Электрик-самоучка', 'Сборщик механизмов', 'Кустарный инженер',
-            'Ремонтник бытовой техники', 'Наладчик станков', 'Паяльщик', 'Умеет починить всё']
-    },
-    medical: {
-        field: 'medical', label: 'Медицина',
-        values: ['Санитар', 'Фельдшер-самоучка', 'Умеет делать перевязки', 'Медсестра без диплома',
-            'Умеет ставить капельницы', 'Знает основы хирургии', 'Бывший студент-медик', 'Умеет оказывать первую помощь']
-    },
-    survival: {
-        field: 'survival', label: 'Выживание',
-        values: ['Опытный турист', 'Охотник-следопыт', 'Рыболов', 'Собиратель трав',
-            'Знаток родников', 'Умеет очищать воду', 'Прирождённый следопыт', 'Лесник-любитель']
-    },
-    combat: {
-        field: 'combat', label: 'Бой',
-        values: ['Бывший охранник', 'Спортсмен-силовик', 'Стрелок-любитель', 'Мастер рукопашного боя',
-            'Сапёр-любитель', 'Курсант военного училища', 'Телохранитель', 'Смотритель тира']
-    }
-};
 
 // ==================== КАТЕГОРИИ ВОЗРАСТА ====================
 // Границы не пересекаются: 20 входит в первую категорию, 21 — во вторую.
@@ -196,7 +144,7 @@ const AGE_CATEGORIES = [
 // Веса по умолчанию. Это не проценты: движок нормализует сумму.
 const DEFAULT_GENERATION = {
     ageWeights: [15, 50, 15, 10],
-    healthWeights: [20, 60, 20],
+    healthWeights: [20, 50, 30],
     orientationWeights: [50, 10, 20, 10, 10]
 };
 
@@ -226,18 +174,18 @@ const SCENARIOS = [
             { id: 'hall', name: 'Главный зал', desc: 'Карты, старые мониторы и радиостанция. Здесь решают, кому жить дальше.', inventory: [{ name: 'Армейская радиостанция', desc: 'Позволяет ловить сигналы выживших.', effects: [{ resource: 'defense', delta: 1 }] }] },
             { id: 'medbay', name: 'Медицинский блок', desc: 'Кушетка, шкаф с лекарствами и автоклав. Пахнет спиртом и страхом.', locked: true,
                 unlock: { professions: PROFESSION_GROUPS.medical, skills: SKILL_GROUPS.medical,
-                    active: ['medical'], facts: FACT_GROUPS.medical, text: 'нужен медик: «Хирург»/«Биолог» или навык «Первая помощь»' }, inventory: [{ name: 'Аптечка бункера', desc: 'Обезболивающее, антибиотики, бинты.',
+                    facts: FACT_GROUPS.medical, text: 'нужен медик' }, inventory: [{ name: 'Аптечка бункера', desc: 'Обезболивающее, антибиотики, бинты.',
                     effects: [{ resource: 'medicine', delta: 2 }] }, { name: 'Автоклав', desc: 'Стерильные инструменты продлевают жизнь.', effects: [{ stability: 1 }] }] },
             { id: 'generator', name: 'Генераторная', desc: 'Дизель-генератор и баки с топливом. Если он встанет, бункер превратится в склеп.', locked: true,
-                unlock: { professions: PROFESSION_GROUPS.tech, active: ['repair', 'survival'], facts: FACT_GROUPS.tech, text: 'нужен техник: «Инженер», «Электрик» или «Механик»' },
+                unlock: { professions: PROFESSION_GROUPS.tech, skills: SKILL_GROUPS.tech, facts: FACT_GROUPS.tech, text: 'нужен техник' },
                 inventory: [{ name: 'Канистры с соляркой', desc: 'Топлива хватит на десятилетия.', effects: [{ resource: 'power', delta: 2 }] }] },
             { id: 'armory', name: 'Оружейная', desc: 'Заблокированная стальная дверь. На ней табличка: «Только по приказу».', locked: true, unlock: { professions: PROFESSION_GROUPS.security, skills: SKILL_GROUPS.security,
-                    active: ['combat'], facts: FACT_GROUPS.security, text: 'нужен силовик или навык «Взлом замков»' }, inventory: [{ name: 'Сейф с оружием', desc: 'Пистолеты и пара автоматов.', effects: [{ resource: 'defense', delta: 2 }] }] },
+                    facts: FACT_GROUPS.security, text: 'нужен силовик' }, inventory: [{ name: 'Сейф с оружием', desc: 'Пистолеты и пара автоматов.', effects: [{ resource: 'defense', delta: 2 }] }] },
             { id: 'hydro', name: 'Гидропонная ферма', desc: 'За гермодверью — стеллажи с лампами и зеленью. О ней знали не все.', discoverRound: 5,
                 inventory: [{ name: 'Семена и удобрения', desc: 'Свежая зелень и немного зерна.', effects: [{ resource: 'food', delta: 2 }] }, { name: 'УФ-лампы', desc: 'Растения растут даже под землёй.', effects: [{ stability: 1 }] }] },
             { id: 'vents', name: 'Вентиляционная шахта', desc: 'Фильтры забиты пеплом, вентилятор гудит. Без ремонта воздуха хватит ненадолго.', broken: true,
                 unlock: { professions: PROFESSION_GROUPS.tech,
-                    active: ['repair', 'survival'], facts: FACT_GROUPS.tech, text: 'нужен техник, чтобы починить фильтры' },
+                    skills: SKILL_GROUPS.tech, facts: FACT_GROUPS.tech, text: 'нужен техник, чтобы починить фильтры' },
                 inventory: [{ name: 'Комплект фильтров', desc: 'Воздух снова становится пригодным.', effects: [{ resource: 'power', delta: 1 }, { stability: 1 }] }] }
         ],
         endings: {
@@ -257,11 +205,11 @@ const SCENARIOS = [
         startResources: { food: 4, water: 4, power: 4, medicine: 5, defense: 2 },
         rooms: [
             { id: 'airlock', name: 'Шлюз и дезактивация', desc: 'Костюмы, распылители и журнал температуры. Первый барьер между вами и заражением.', inventory: [{ name: 'Запас защитных костюмов', desc: 'Защиты хватит на первые годы.', effects: [{ resource: 'medicine', delta: 1 }] }, { name: 'Журнал наблюдений', desc: 'Кто-то уже болел — и выжил.', effects: [{ stability: 1 }] }] },
-            { id: 'lab', name: 'Вирусологическая лаборатория', desc: 'Пробирки, центрифуги, записи. Здесь пытались создать вакцину.', locked: true, unlock: { professions: PROFESSION_GROUPS.clinical, skills: SKILL_GROUPS.medical, active: ['medical'], facts: FACT_GROUPS.medical, text: 'нужен биолог, хирург или навык «Первая помощь»' }, inventory: [{ name: 'Образцы штамма', desc: 'Рискованно, но это ключ к вакцине.', effects: [{ resource: 'medicine', delta: 2 }, { stability: 1 }] }] },
-            { id: 'generator', name: 'Генераторная', desc: 'Реактор и резервные батареи. Гудят ровно, пока есть топливо.', locked: true, unlock: { professions: PROFESSION_GROUPS.tech, active: ['repair', 'survival'], facts: FACT_GROUPS.tech, text: 'нужен техник' }, inventory: [{ name: 'Резервные батареи', desc: 'Энергии хватит на морозильники.', effects: [{ resource: 'power', delta: 2 }] }] },
+            { id: 'lab', name: 'Вирусологическая лаборатория', desc: 'Пробирки, центрифуги, записи. Здесь пытались создать вакцину.', locked: true, unlock: { professions: PROFESSION_GROUPS.clinical, skills: SKILL_GROUPS.medical, facts: FACT_GROUPS.medical, text: 'нужен медик' }, inventory: [{ name: 'Образцы штамма', desc: 'Рискованно, но это ключ к вакцине.', effects: [{ resource: 'medicine', delta: 2 }, { stability: 1 }] }] },
+            { id: 'generator', name: 'Генераторная', desc: 'Реактор и резервные батареи. Гудят ровно, пока есть топливо.', locked: true, unlock: { professions: PROFESSION_GROUPS.tech, skills: SKILL_GROUPS.tech, facts: FACT_GROUPS.tech, text: 'нужен техник' }, inventory: [{ name: 'Резервные батареи', desc: 'Энергии хватит на морозильники.', effects: [{ resource: 'power', delta: 2 }] }] },
             { id: 'kitchen', name: 'Кухня-склад', desc: 'Сухие пайки, крупы, консервы. Всё посчитано на десятилетия вперёд.', inventory: [{ name: 'Ящик консервов', desc: 'Скучно, зато питательно.', effects: [{ resource: 'food', delta: 2 }] }] },
             { id: 'cryo', name: 'Криокамера', desc: 'Морозильные капсулы с образцами и оборудованием. Дверь опечатана.', discoverRound: 3, inventory: [{ name: 'Криообразцы', desc: 'Редкие штаммы и сыворотки.', effects: [{ resource: 'medicine', delta: 1 }, { resource: 'power', delta: 1 }] }] },
-            { id: 'quarantine', name: 'Карантинный блок', desc: 'Изолированные боксы, система фильтрации. Часть оборудования неисправна.', broken: true, unlock: { professions: PROFESSION_GROUPS.medical, skills: SKILL_GROUPS.medical, active: ['medical'], facts: FACT_GROUPS.medical, text: 'нужен медик или психолог' }, inventory: [{ name: 'Изоляторы и успокоительное', desc: 'Меньше паники — меньше ошибок.', effects: [{ resource: 'medicine', delta: 1 }, { stability: 2 }] }] }
+            { id: 'quarantine', name: 'Карантинный блок', desc: 'Изолированные боксы, система фильтрации. Часть оборудования неисправна.', broken: true, unlock: { professions: PROFESSION_GROUPS.medical, skills: SKILL_GROUPS.medical, facts: FACT_GROUPS.medical, text: 'нужен медик или психолог' }, inventory: [{ name: 'Изоляторы и успокоительное', desc: 'Меньше паники — меньше ошибок.', effects: [{ resource: 'medicine', delta: 1 }, { stability: 2 }] }] }
         ],
         endings: {
             good: { title: 'Вакцина', text: 'В лаборатории «Гидры» вы нашли образцы и не потеряли тех, кто умеет с ними работать. Вакцина ещё не готова, но у вас есть время, оборудование и люди. Впервые за долгие годы вы позволяете себе снять маску.' },
@@ -280,10 +228,10 @@ const SCENARIOS = [
         startResources: { food: 4, water: 6, power: 3, medicine: 3, defense: 2 },
         rooms: [
             { id: 'dome', name: 'Центральный купол', desc: 'Круглый зал с иллюминаторами. За стеклом — чёрная вода.', inventory: [{ name: 'Карты течений', desc: 'Помогают держаться подальше от обломков.', effects: [{ resource: 'defense', delta: 1 }, { stability: 1 }] }] },
-            { id: 'desal', name: 'Опреснитель', desc: 'Сердце станции. Без него пресная вода закончится за считанные дни.', locked: true, unlock: { professions: PROFESSION_GROUPS.tech, active: ['repair', 'survival'], facts: FACT_GROUPS.tech, text: 'нужен техник' }, inventory: [{ name: 'Мембраны и насос', desc: 'Опреснитель снова работает.', effects: [{ resource: 'water', delta: 3 }] }] },
+            { id: 'desal', name: 'Опреснитель', desc: 'Сердце станции. Без него пресная вода закончится за считанные дни.', locked: true, unlock: { professions: PROFESSION_GROUPS.tech, skills: SKILL_GROUPS.tech, facts: FACT_GROUPS.tech, text: 'нужен техник' }, inventory: [{ name: 'Мембраны и насос', desc: 'Опреснитель снова работает.', effects: [{ resource: 'water', delta: 3 }] }] },
             { id: 'greenhouse', name: 'Подводная оранжерея', desc: 'Освещённые стеллажи с водорослями и овощами. Дверь заросла солью.', discoverRound: 3, inventory: [{ name: 'Урожай водорослей', desc: 'Еда и кислород в одном флаконе.', effects: [{ resource: 'food', delta: 2 }, { stability: 1 }] }] },
-            { id: 'armory', name: 'Арсенал', desc: 'Шкафы с гарпунами и сигнальными ракетами. Замок с кодом.', locked: true, unlock: { professions: PROFESSION_GROUPS.security, skills: SKILL_GROUPS.security, active: ['combat'], facts: FACT_GROUPS.security, text: 'нужен силовик или навык «Взлом замков»' }, inventory: [{ name: 'Гарпуны и ракетница', desc: 'Защита от непрошеных гостей.', effects: [{ resource: 'defense', delta: 2 }] }] },
-            { id: 'pumps', name: 'Насосная', desc: 'Вода сочится по стенам. Насосы работают на последнем издыхании.', broken: true, unlock: { professions: PROFESSION_GROUPS.tech, active: ['repair', 'survival'], facts: FACT_GROUPS.tech, text: 'нужен техник, чтобы остановить протечку' }, inventory: [{ name: 'Резервный насос', desc: 'Течь остановлена, энергия больше не уходит впустую.', effects: [{ resource: 'power', delta: 1 }, { resource: 'water', delta: 1 }] }] },
+            { id: 'armory', name: 'Арсенал', desc: 'Шкафы с гарпунами и сигнальными ракетами. Замок с кодом.', locked: true, unlock: { professions: PROFESSION_GROUPS.security, skills: SKILL_GROUPS.security, facts: FACT_GROUPS.security, text: 'нужен силовик' }, inventory: [{ name: 'Гарпуны и ракетница', desc: 'Защита от непрошеных гостей.', effects: [{ resource: 'defense', delta: 2 }] }] },
+            { id: 'pumps', name: 'Насосная', desc: 'Вода сочится по стенам. Насосы работают на последнем издыхании.', broken: true, unlock: { professions: PROFESSION_GROUPS.tech, skills: SKILL_GROUPS.tech, facts: FACT_GROUPS.tech, text: 'нужен техник, чтобы остановить протечку' }, inventory: [{ name: 'Резервный насос', desc: 'Течь остановлена, энергия больше не уходит впустую.', effects: [{ resource: 'power', delta: 1 }, { resource: 'water', delta: 1 }] }] },
             { id: 'captain', name: 'Каюта капитана', desc: 'Личные вещи, сейф и старые карты. Кто-то жил здесь до вас.', discoverRound: 4, inventory: [{ name: 'Сейф капитана', desc: 'Коды доступа и немного наличных.', effects: [{ resource: 'defense', delta: 1 }, { stability: 1 }] }] }
         ],
         endings: {
@@ -303,9 +251,9 @@ const SCENARIOS = [
         startResources: { food: 4, water: 4, power: 4, medicine: 3, defense: 3 },
         rooms: [
             { id: 'command', name: 'Командный пункт', desc: 'Карты, радио, старые телефоны. Здесь принимают решения.', inventory: [{ name: 'Радиостанция дальней связи', desc: 'Можно слушать эфир и не подходить близко к дверям.', effects: [{ resource: 'defense', delta: 1 }] }] },
-            { id: 'server', name: 'Серверная', desc: 'Стойки с мигающими индикаторами. Здесь когда-то жил «Оракул».', locked: true, unlock: { professions: PROFESSION_GROUPS.code, skills: SKILL_GROUPS.code, active: ['repair'], facts: FACT_GROUPS.code, text: 'нужен специалист по коду или навык «Программирование»' }, inventory: [{ name: 'Изолированный сервер', desc: 'В нём — карта сети дронов.', effects: [{ resource: 'defense', delta: 2 }, { stability: 1 }] }] },
-            { id: 'armory', name: 'Оружейная', desc: 'Оружейные шкафы и цинки с патронами. Дверь закрыта снаружи.', locked: true, unlock: { professions: PROFESSION_GROUPS.security, skills: SKILL_GROUPS.security, active: ['combat'], facts: FACT_GROUPS.security, text: 'нужен силовик или навык «Взлом замков»' }, inventory: [{ name: 'Автоматы и патроны', desc: 'Теперь есть чем встретить дрон.', effects: [{ resource: 'defense', delta: 2 }] }] },
-            { id: 'diesel', name: 'Дизельная', desc: 'Генераторы и баки. Один из них заклинило.', broken: true, unlock: { professions: PROFESSION_GROUPS.tech, active: ['repair', 'survival'], facts: FACT_GROUPS.tech, text: 'нужен техник' }, inventory: [{ name: 'Отремонтированный генератор', desc: 'Свет и вентиляция снова работают.', effects: [{ resource: 'power', delta: 2 }] }] },
+            { id: 'server', name: 'Серверная', desc: 'Стойки с мигающими индикаторами. Здесь когда-то жил «Оракул».', locked: true, unlock: { professions: PROFESSION_GROUPS.code, skills: SKILL_GROUPS.code, facts: FACT_GROUPS.code, text: 'нужен программист' }, inventory: [{ name: 'Изолированный сервер', desc: 'В нём — карта сети дронов.', effects: [{ resource: 'defense', delta: 2 }, { stability: 1 }] }] },
+            { id: 'armory', name: 'Оружейная', desc: 'Оружейные шкафы и цинки с патронами. Дверь закрыта снаружи.', locked: true, unlock: { professions: PROFESSION_GROUPS.security, skills: SKILL_GROUPS.security, facts: FACT_GROUPS.security, text: 'нужен силовик' }, inventory: [{ name: 'Автоматы и патроны', desc: 'Теперь есть чем встретить дрон.', effects: [{ resource: 'defense', delta: 2 }] }] },
+            { id: 'diesel', name: 'Дизельная', desc: 'Генераторы и баки. Один из них заклинило.', broken: true, unlock: { professions: PROFESSION_GROUPS.tech, skills: SKILL_GROUPS.tech, facts: FACT_GROUPS.tech, text: 'нужен техник' }, inventory: [{ name: 'Отремонтированный генератор', desc: 'Свет и вентиляция снова работают.', effects: [{ resource: 'power', delta: 2 }] }] },
             { id: 'hydro', name: 'Гидропоника', desc: 'За гермодверью — стеллажи с зеленью. О ней нет ни слова в плане.', discoverRound: 3, inventory: [{ name: 'Семена и фитолампы', desc: 'Свежая еда и немного кислорода.', effects: [{ resource: 'food', delta: 2 }] }] },
             { id: 'radio', name: 'Радиорубка', desc: 'Старые передатчики и антенна, выведенная на поверхность.', discoverRound: 4, inventory: [{ name: 'Рабочий передатчик', desc: 'Вы не одни. Кто-то отвечает.', effects: [{ resource: 'defense', delta: 1 }, { stability: 2 }] }] }
         ],
@@ -326,11 +274,11 @@ const SCENARIOS = [
         startResources: { food: 5, water: 4, power: 4, medicine: 4, defense: 5 },
         rooms: [
             { id: 'checkpoint', name: 'КПП', desc: 'Пуленепробиваемые ставни, рации и карты города. Отсюда следят за периметром.', inventory: [{ name: 'Полевая рация', desc: 'Связь с патрулями и соседними блокпостами.', effects: [{ resource: 'defense', delta: 1 }] }] },
-            { id: 'medpoint', name: 'Медпункт', desc: 'Кушетки, шкаф с антибиотиками и запас бинтов.', locked: true, unlock: { professions: PROFESSION_GROUPS.clinical, skills: SKILL_GROUPS.medical, active: ['medical'], facts: FACT_GROUPS.medical, text: 'нужен медик' }, inventory: [{ name: 'Полевая аптечка', desc: 'Антибиотики и обезболивающее.', effects: [{ resource: 'medicine', delta: 2 }] }] },
-            { id: 'generator', name: 'Генераторная', desc: 'Дизель и канистры. Пока он работает, ставни и свет в порядке.', locked: true, unlock: { professions: PROFESSION_GROUPS.tech, active: ['repair', 'survival'], facts: FACT_GROUPS.tech, text: 'нужен техник' }, inventory: [{ name: 'Запас солярки', desc: 'Топлива хватит на десятилетия.', effects: [{ resource: 'power', delta: 2 }] }] },
-            { id: 'armory', name: 'Арсенал', desc: 'Оружейные шкафы и ящики с патронами. Замок армейский.', locked: true, unlock: { professions: PROFESSION_GROUPS.security, skills: SKILL_GROUPS.security, active: ['combat'], facts: FACT_GROUPS.security, text: 'нужен силовик или навык «Взлом замков»' }, inventory: [{ name: 'Автоматы и патроны', desc: 'Теперь есть чем держать периметр.', effects: [{ resource: 'defense', delta: 2 }] }] },
+            { id: 'medpoint', name: 'Медпункт', desc: 'Кушетки, шкаф с антибиотиками и запас бинтов.', locked: true, unlock: { professions: PROFESSION_GROUPS.clinical, skills: SKILL_GROUPS.medical, facts: FACT_GROUPS.medical, text: 'нужен медик' }, inventory: [{ name: 'Полевая аптечка', desc: 'Антибиотики и обезболивающее.', effects: [{ resource: 'medicine', delta: 2 }] }] },
+            { id: 'generator', name: 'Генераторная', desc: 'Дизель и канистры. Пока он работает, ставни и свет в порядке.', locked: true, unlock: { professions: PROFESSION_GROUPS.tech, skills: SKILL_GROUPS.tech, facts: FACT_GROUPS.tech, text: 'нужен техник' }, inventory: [{ name: 'Запас солярки', desc: 'Топлива хватит на десятилетия.', effects: [{ resource: 'power', delta: 2 }] }] },
+            { id: 'armory', name: 'Арсенал', desc: 'Оружейные шкафы и ящики с патронами. Замок армейский.', locked: true, unlock: { professions: PROFESSION_GROUPS.security, skills: SKILL_GROUPS.security, facts: FACT_GROUPS.security, text: 'нужен силовик' }, inventory: [{ name: 'Автоматы и патроны', desc: 'Теперь есть чем держать периметр.', effects: [{ resource: 'defense', delta: 2 }] }] },
             { id: 'hydro', name: 'Гидропоника', desc: 'В подсобке обнаружились стеллажи с лампами и зеленью.', discoverRound: 3, inventory: [{ name: 'Семена и удобрения', desc: 'Свежая зелень и немного зерна.', effects: [{ resource: 'food', delta: 2 }] }] },
-            { id: 'vents', name: 'Вентиляция', desc: 'Фильтры забились пылью и гарью. Без ремонта воздух станет тяжёлым.', broken: true, unlock: { professions: PROFESSION_GROUPS.tech, active: ['repair', 'survival'], facts: FACT_GROUPS.tech, text: 'нужен техник' }, inventory: [{ name: 'Комплект фильтров', desc: 'Воздух снова пригоден для дыхания.', effects: [{ resource: 'power', delta: 1 }, { stability: 1 }] }] }
+            { id: 'vents', name: 'Вентиляция', desc: 'Фильтры забились пылью и гарью. Без ремонта воздух станет тяжёлым.', broken: true, unlock: { professions: PROFESSION_GROUPS.tech, skills: SKILL_GROUPS.tech, facts: FACT_GROUPS.tech, text: 'нужен техник' }, inventory: [{ name: 'Комплект фильтров', desc: 'Воздух снова пригоден для дыхания.', effects: [{ resource: 'power', delta: 1 }, { stability: 1 }] }] }
         ],
         endings: {
             good: { title: 'Периметр держится', text: 'Ставни выдержали, генератор гудит, а в медпункте есть чем остановить инфекцию. Вы отбили блокпост и даже наладили связь с другими выжившими. Впервые за долгое время снаружи слышны не стоны, а голоса людей.' },
@@ -349,11 +297,11 @@ const SCENARIOS = [
         startResources: { food: 4, water: 4, power: 5, medicine: 3, defense: 3 },
         rooms: [
             { id: 'thermal', name: 'Геотермальный зал', desc: 'Трубы с горячей водой и турбина. Здесь тепло и относительно безопасно.', inventory: [{ name: 'Резервный контур', desc: 'Тепла хватит на всю зиму.', effects: [{ resource: 'power', delta: 1 }] }] },
-            { id: 'medbay', name: 'Медпункт', desc: 'Шкафы с лекарствами и кушетка. Пепел проникает даже сюда.', locked: true, unlock: { professions: PROFESSION_GROUPS.clinical, skills: SKILL_GROUPS.medical, active: ['medical'], facts: FACT_GROUPS.medical, text: 'нужен медик' }, inventory: [{ name: 'Ингаляторы и антибиотики', desc: 'Помогут при болезнях от пепла.', effects: [{ resource: 'medicine', delta: 2 }] }] },
+            { id: 'medbay', name: 'Медпункт', desc: 'Шкафы с лекарствами и кушетка. Пепел проникает даже сюда.', locked: true, unlock: { professions: PROFESSION_GROUPS.clinical, skills: SKILL_GROUPS.medical, facts: FACT_GROUPS.medical, text: 'нужен медик' }, inventory: [{ name: 'Ингаляторы и антибиотики', desc: 'Помогут при болезнях от пепла.', effects: [{ resource: 'medicine', delta: 2 }] }] },
             { id: 'greenhouse', name: 'Подземная теплица', desc: 'За гермодверью — лампы и грядки. О ней знали немногие.', discoverRound: 3, inventory: [{ name: 'Урожай и семена', desc: 'Еда, которая не зависит от солнца.', effects: [{ resource: 'food', delta: 2 }, { stability: 1 }] }] },
-            { id: 'workshop', name: 'Мастерская', desc: 'Инструменты, сварка и запчасти для турбины. Дверь завалена.', locked: true, unlock: { professions: PROFESSION_GROUPS.tech, active: ['repair', 'survival'], facts: FACT_GROUPS.tech, text: 'нужен техник' }, inventory: [{ name: 'Запчасти для турбины', desc: 'Контур работает стабильнее.', effects: [{ resource: 'power', delta: 2 }] }] },
+            { id: 'workshop', name: 'Мастерская', desc: 'Инструменты, сварка и запчасти для турбины. Дверь завалена.', locked: true, unlock: { professions: PROFESSION_GROUPS.tech, skills: SKILL_GROUPS.tech, facts: FACT_GROUPS.tech, text: 'нужен техник' }, inventory: [{ name: 'Запчасти для турбины', desc: 'Контур работает стабильнее.', effects: [{ resource: 'power', delta: 2 }] }] },
             { id: 'storage', name: 'Склад', desc: 'Ящики с консервами и крупами. Часть запасов уже вскрыта.', inventory: [{ name: 'Ящик консервов', desc: 'Ещё немного продержаться.', effects: [{ resource: 'food', delta: 1 }] }] },
-            { id: 'filters', name: 'Фильтровальная', desc: 'Пепел забил фильтры, вентиляторы гудят.', broken: true, unlock: { professions: PROFESSION_GROUPS.tech, active: ['repair', 'survival'], facts: FACT_GROUPS.tech, text: 'нужен техник' }, inventory: [{ name: 'Новые фильтры', desc: 'Воздух снова становится чистым.', effects: [{ resource: 'power', delta: 1 }, { stability: 1 }] }] }
+            { id: 'filters', name: 'Фильтровальная', desc: 'Пепел забил фильтры, вентиляторы гудят.', broken: true, unlock: { professions: PROFESSION_GROUPS.tech, skills: SKILL_GROUPS.tech, facts: FACT_GROUPS.tech, text: 'нужен техник' }, inventory: [{ name: 'Новые фильтры', desc: 'Воздух снова становится чистым.', effects: [{ resource: 'power', delta: 1 }, { stability: 1 }] }] }
         ],
         endings: {
             good: { title: 'Тепло под пеплом', text: 'Турбина работает, теплица зеленеет, фильтры держат пепел. Вы сохранили людей, которые умеют поддерживать жизнь под землёй. Когда небо снова станет синим, здесь будет дом.' },
@@ -372,9 +320,9 @@ const SCENARIOS = [
         startResources: { food: 4, water: 5, power: 4, medicine: 3, defense: 4 },
         rooms: [
             { id: 'command', name: 'Командный центр', desc: 'Экраны, карты и дальняя связь. Здесь пытаются понять, чего хотят пришельцы.', inventory: [{ name: 'Станция слежения', desc: 'Можно засечь корабли раньше.', effects: [{ resource: 'defense', delta: 1 }] }] },
-            { id: 'xenolab', name: 'Ксенолаборатория', desc: 'Странные образцы в колбах и записи на незнакомом языке.', locked: true, unlock: { professions: PROFESSION_GROUPS.clinical, skills: SKILL_GROUPS.medical, active: ['medical'], facts: FACT_GROUPS.medical, text: 'нужен биолог или медик' }, inventory: [{ name: 'Сыворотка на основе образцов', desc: 'Может спасти от неизвестной инфекции.', effects: [{ resource: 'medicine', delta: 2 }, { stability: 1 }] }] },
-            { id: 'generator', name: 'Генераторная', desc: 'Реактор и резервные батареи. Питает щиты и гермодвери.', locked: true, unlock: { professions: PROFESSION_GROUPS.tech, active: ['repair', 'survival'], facts: FACT_GROUPS.tech, text: 'нужен техник' }, inventory: [{ name: 'Резервный реактор', desc: 'Энергии хватит на десятилетия.', effects: [{ resource: 'power', delta: 2 }] }] },
-            { id: 'armory', name: 'Оружейная', desc: 'Армейские шкафы и тяжёлое оружие. Замок с кодом.', locked: true, unlock: { professions: PROFESSION_GROUPS.security, skills: SKILL_GROUPS.security, active: ['combat'], facts: FACT_GROUPS.security, text: 'нужен силовик или навык «Взлом замков»' }, inventory: [{ name: 'Тяжёлое оружие', desc: 'Если пришельцы найдут вход, будет чем ответить.', effects: [{ resource: 'defense', delta: 2 }] }] },
+            { id: 'xenolab', name: 'Ксенолаборатория', desc: 'Странные образцы в колбах и записи на незнакомом языке.', locked: true, unlock: { professions: PROFESSION_GROUPS.clinical, skills: SKILL_GROUPS.medical, facts: FACT_GROUPS.medical, text: 'нужен биолог или медик' }, inventory: [{ name: 'Сыворотка на основе образцов', desc: 'Может спасти от неизвестной инфекции.', effects: [{ resource: 'medicine', delta: 2 }, { stability: 1 }] }] },
+            { id: 'generator', name: 'Генераторная', desc: 'Реактор и резервные батареи. Питает щиты и гермодвери.', locked: true, unlock: { professions: PROFESSION_GROUPS.tech, skills: SKILL_GROUPS.tech, facts: FACT_GROUPS.tech, text: 'нужен техник' }, inventory: [{ name: 'Резервный реактор', desc: 'Энергии хватит на десятилетия.', effects: [{ resource: 'power', delta: 2 }] }] },
+            { id: 'armory', name: 'Оружейная', desc: 'Армейские шкафы и тяжёлое оружие. Замок с кодом.', locked: true, unlock: { professions: PROFESSION_GROUPS.security, skills: SKILL_GROUPS.security, facts: FACT_GROUPS.security, text: 'нужен силовик' }, inventory: [{ name: 'Тяжёлое оружие', desc: 'Если пришельцы найдут вход, будет чем ответить.', effects: [{ resource: 'defense', delta: 2 }] }] },
             { id: 'hydro', name: 'Гидропоника', desc: 'В техническом отсеке — стеллажи с зеленью. О ней нет ни слова в плане.', discoverRound: 3, inventory: [{ name: 'Семена и фитолампы', desc: 'Свежая еда и кислород.', effects: [{ resource: 'food', delta: 2 }] }] },
             { id: 'hangar', name: 'Ангар дронов', desc: 'Загерметизированный ангар с трофейным дроном пришельцев.', discoverRound: 4, inventory: [{ name: 'Трофейный дрон', desc: 'Можно изучить его сеть и защитить бункер.', effects: [{ resource: 'defense', delta: 2 }] }] }
         ],
@@ -395,11 +343,11 @@ const SCENARIOS = [
         startResources: { food: 4, water: 3, power: 5, medicine: 3, defense: 3 },
         rooms: [
             { id: 'thermal', name: 'Тепловой узел', desc: 'Геотермальный контур и насосы. Пока они работают, в бункере плюсовая температура.', inventory: [{ name: 'Резервный теплообменник', desc: 'Контур выдержит даже сильные морозы.', effects: [{ resource: 'power', delta: 1 }] }] },
-            { id: 'medbay', name: 'Медблок', desc: 'Лекарства, кушетки и обогреватели.', locked: true, unlock: { professions: PROFESSION_GROUPS.clinical, skills: SKILL_GROUPS.medical, active: ['medical'], facts: FACT_GROUPS.medical, text: 'нужен медик' }, inventory: [{ name: 'Запас лекарств', desc: 'Поможет пережить зиму.', effects: [{ resource: 'medicine', delta: 2 }] }] },
+            { id: 'medbay', name: 'Медблок', desc: 'Лекарства, кушетки и обогреватели.', locked: true, unlock: { professions: PROFESSION_GROUPS.clinical, skills: SKILL_GROUPS.medical, facts: FACT_GROUPS.medical, text: 'нужен медик' }, inventory: [{ name: 'Запас лекарств', desc: 'Поможет пережить зиму.', effects: [{ resource: 'medicine', delta: 2 }] }] },
             { id: 'greenhouse', name: 'Теплица', desc: 'За гермодверью — лампы и грядки. О ней знали не все.', discoverRound: 3, inventory: [{ name: 'Морозостойкие семена', desc: 'Еда, которая растёт под землёй.', effects: [{ resource: 'food', delta: 2 }, { stability: 1 }] }] },
-            { id: 'workshop', name: 'Мастерская', desc: 'Инструменты и запчасти для насосов.', locked: true, unlock: { professions: PROFESSION_GROUPS.tech, active: ['repair', 'survival'], facts: FACT_GROUPS.tech, text: 'нужен техник' }, inventory: [{ name: 'Запчасти для насосов', desc: 'Тепловой контур работает стабильнее.', effects: [{ resource: 'power', delta: 1 }, { resource: 'defense', delta: 1 }] }] },
+            { id: 'workshop', name: 'Мастерская', desc: 'Инструменты и запчасти для насосов.', locked: true, unlock: { professions: PROFESSION_GROUPS.tech, skills: SKILL_GROUPS.tech, facts: FACT_GROUPS.tech, text: 'нужен техник' }, inventory: [{ name: 'Запчасти для насосов', desc: 'Тепловой контур работает стабильнее.', effects: [{ resource: 'power', delta: 1 }, { resource: 'defense', delta: 1 }] }] },
             { id: 'storage', name: 'Склад', desc: 'Ящики с консервами и крупами.', inventory: [{ name: 'Ящик консервов', desc: 'Ещё немного продержаться.', effects: [{ resource: 'food', delta: 1 }] }] },
-            { id: 'radio', name: 'Радиорубка', desc: 'Старый передатчик и антенна, покрытая льдом.', broken: true, unlock: { professions: PROFESSION_GROUPS.tech, skills: SKILL_GROUPS.radio, active: ['repair', 'survival'], facts: FACT_GROUPS.code, text: 'нужен техник или радист' }, inventory: [{ name: 'Рабочий передатчик', desc: 'Вы не одни в этом холоде.', effects: [{ resource: 'defense', delta: 1 }, { stability: 1 }] }] }
+            { id: 'radio', name: 'Радиорубка', desc: 'Старый передатчик и антенна, покрытая льдом.', broken: true, unlock: { professions: PROFESSION_GROUPS.tech, skills: SKILL_GROUPS.radio, facts: FACT_GROUPS.code, text: 'нужен техник или радист' }, inventory: [{ name: 'Рабочий передатчик', desc: 'Вы не одни в этом холоде.', effects: [{ resource: 'defense', delta: 1 }, { stability: 1 }] }] }
         ],
         endings: {
             good: { title: 'Тёплый огонь', text: 'Тепловой контур держит, теплица зеленеет, а радиорубка ловит голоса других убежищ. Вы не просто пережили зиму — вы нашли связь с миром. Когда лёд отступит, будет кому выйти на поверхность.' },
@@ -448,7 +396,28 @@ const PROFESSION_EFFECTS = {
     'Шахтер': { power: 1 },
     'Курьер': { food: 1 },
     'Мент': { defense: 1 },
-    'Программист': { power: 1, defense: 1 }
+    'Программист': { power: 1, defense: 1 },
+    'Медсестра': { medicine: 1, stability: 1 },
+    'Фельдшер': { medicine: 1 },
+    'Врач скорой помощи': { medicine: 1, defense: 1 },
+    'Санитар': { medicine: 1 },
+    'Химик': { medicine: 1, power: 1 },
+    'Биоинженер': { medicine: 1, power: 1 },
+    'Ветеринар': { medicine: 1, stability: 1 },
+    'Сантехник': { water: 1, power: 1 },
+    'Сварщик': { power: 1, defense: 1 },
+    'Плотник': { power: 1 },
+    'Радиоинженер': { power: 1, defense: 1 },
+    'Энергетик': { power: 2 },
+    'Электромонтёр': { power: 1 },
+    'Машинист насосных установок': { water: 1, power: 1 },
+    'Спасатель': { defense: 1, medicine: 1 },
+    'Пожарный': { defense: 1, stability: 1 },
+    'Криминалист': { defense: 1, stability: 1 },
+    'Оружейник': { defense: 1, power: 1 },
+    'Водолаз': { water: 1, defense: 1 },
+    'Системный администратор': { power: 1, defense: 1 },
+    'Агроном': { food: 1 }
 };
 
 const HEALTH_GOOD = [
@@ -522,7 +491,23 @@ const SKILL_EFFECTS = {
     'Акробатика': { power: 1 },
     'Каллиграфия': { stability: 1 },
     'Метание ножей': { defense: 1 },
-    'Шитьё': { medicine: 1, stability: 1 }
+    'Шитьё': { medicine: 1, stability: 1 },
+    'Ремонт техники': { power: 1 },
+    'Электрика': { power: 1 },
+    'Сантехника': { water: 1, power: 1 },
+    'Сварка': { power: 1, defense: 1 },
+    'Медицинская практика': { medicine: 1, stability: 1 },
+    'Уход за больными': { medicine: 1, stability: 1 },
+    'Администрирование': { power: 1, defense: 1 },
+    'Сапёрное дело': { defense: 1 },
+    'Стрельба': { defense: 1 },
+    'Следопытство': { food: 1, defense: 1 },
+    'Очистка воды': { water: 1 },
+    'Огородничество': { food: 1, water: 1 },
+    'Вязание узлов': { defense: 1, stability: 1 },
+    'Строительство': { power: 1, defense: 1 },
+    'Вождение': { power: 1 },
+    'Рыбалка': { food: 1 }
 };
 
 const CHARACTER_POSITIVE = [
@@ -622,57 +607,29 @@ const FACT_EFFECTS = {
     'Умеет шить и чинить одежду': { stability: 1 },
     'Занимался дайвингом': { water: 1, power: 1 },
     'Был водителем-дальнобойщиком': { power: 1, food: 1 },
-    'Работал системным администратором': { power: 1, defense: 1 }
-};
-
-// Активные характеристики: каждая даёт небольшой бонус к своему ресурсу,
-// а также участвует в открытии/ремонте комнат через ACTIVE_GROUPS.
-const ACTIVE_TRAIT_EFFECTS = {
-    repair: { power: 1 },
-    medical: { medicine: 1 },
-    survival: { food: 1, water: 1 },
-    combat: { defense: 1 }
-};
-
-// Обычные характеристики: не открывают комнаты, но влияют на атмосферу
-// и итоговую стабильность/ресурсы.
-const ORDINARY_TRAIT_EFFECTS = {
-    faith: {
-        'Буддист': { stability: 1 },
-        'Стоик': { stability: 1 },
-        'Агностик': { stability: 1 },
-        'Вера в науку': { stability: 1 },
-        'Язычник': { stability: 1 },
-        'Экзистенциалист': { stability: -1 }
-    },
-    education: {
-        'Высшее': { power: 1, stability: 1 },
-        'Два высших': { power: 1 },
-        'Учёная степень': { power: 1, stability: 1 },
-        'Технический колледж': { power: 1 },
-        'Медицинское училище': { medicine: 1 },
-        'Военное училище': { defense: 1 },
-        'Самоучка': { power: 1 }
-    },
-    family: {
-        'Есть дети': { stability: 1 },
-        'Многодетный': { stability: 2 },
-        'Опекун': { stability: 1 },
-        'Приёмный родитель': { stability: 1 },
-        'Ждёт ребёнка': { stability: 1 },
-        'Потерял семью': { stability: -2 },
-        'Одинокий': { stability: -1 }
-    },
-    music: {
-        'Классика': { stability: 1 },
-        'Джаз': { stability: 1 },
-        'Фолк': { stability: 1 },
-        'Инди': { stability: 1 },
-        'Эмбиент': { stability: 1 },
-        'Шансон': { stability: 1 },
-        'Метал': { stability: 1 },
-        'Тишина': { stability: 1 }
-    }
+    'Работал системным администратором': { power: 1, defense: 1 },
+    'Служил в МЧС': { defense: 1, medicine: 1 },
+    'Был военным медиком': { medicine: 2 },
+    'Работал в аптеке': { medicine: 1 },
+    'Работал на электростанции': { power: 2 },
+    'Чинил насосы': { power: 1, water: 1 },
+    'Работал сварщиком': { power: 1, defense: 1 },
+    'Собирал компьютеры': { power: 1, defense: 1 },
+    'Был радиолюбителем': { power: 1, defense: 1 },
+    'Ловил рыбу с детства': { food: 1, stability: 1 },
+    'Выращивал овощи': { food: 1, water: 1 },
+    'Служил в полиции': { defense: 1 },
+    'Был телохранителем': { defense: 1 },
+    'Работал медбратом': { medicine: 1, stability: 1 },
+    'Учился на инженера': { power: 1 },
+    'Работал в шахте': { power: 1, defense: 1 },
+    'Занимался подводным плаванием': { water: 1, defense: 1 },
+    'Был в стройотряде': { power: 1 },
+    'Ремонтировал автомобили': { power: 1 },
+    'Работал в лаборатории': { medicine: 1, power: 1 },
+    'Умеет управлять генератором': { power: 1 },
+    'Прошёл курсы первой помощи': { medicine: 1 },
+    'Служил на подводной лодке': { defense: 1, water: 1 }
 };
 
 // ==================== КАРТЫ ДЕЙСТВИЙ ====================
@@ -823,7 +780,6 @@ export {
     FACT_GROUPS,
     PROFESSION_GROUPS,
     SKILL_GROUPS,
-    ACTIVE_GROUPS,
     POOLS,
     FIELDS,
     REVEALABLE_FIELDS,
@@ -846,8 +802,6 @@ export {
     CHARACTER_EXTRA_EFFECTS,
     LUGGAGE_EFFECTS,
     FACT_EFFECTS,
-    ACTIVE_TRAIT_EFFECTS,
-    ORDINARY_TRAIT_EFFECTS,
     ACTION_CARDS,
     CONDITION_CARDS
 };
