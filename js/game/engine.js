@@ -10,7 +10,6 @@
 import {
     CUSTOM_MARKER,
     POOLS,
-    ACTIVE_GROUPS,
     LUGGAGE_POOL,
     FACT_POOL,
     FIELDS,
@@ -34,8 +33,6 @@ import {
     CHARACTER_EXTRA_EFFECTS,
     LUGGAGE_EFFECTS,
     FACT_EFFECTS,
-    ACTIVE_TRAIT_EFFECTS,
-    ORDINARY_TRAIT_EFFECTS,
     ACTION_CARDS,
     CONDITION_CARDS
 } from '../config.js';
@@ -229,15 +226,6 @@ function roomUnlockFacts(room) {
     ])];
 }
 
-function roomUnlockActiveGroups(room) {
-    const active = room && room.unlock && Array.isArray(room.unlock.active) ? room.unlock.active : [];
-    return active.map(name => ACTIVE_GROUPS[name]).filter(Boolean);
-}
-
-function playerMatchesActiveGroup(player, group) {
-    return !!group && group.values.includes(player[group.field]);
-}
-
 function canOpenRoomForGuarantee(room, player) {
     const unlock = room.unlock || {};
     const professions = unlock.professions || [];
@@ -246,8 +234,7 @@ function canOpenRoomForGuarantee(room, player) {
     return professions.includes(player.profession) ||
         skills.includes(player.skill) ||
         facts.includes(player.fact1) ||
-        facts.includes(player.fact2) ||
-        roomUnlockActiveGroups(room).some(group => playerMatchesActiveGroup(player, group));
+        facts.includes(player.fact2);
 }
 
 function ensureRoomOpeners(list, scenario) {
@@ -271,8 +258,7 @@ function ensureRoomOpeners(list, scenario) {
         const options = [
             ...(room.unlock.professions || []).map(value => ({ field: 'profession', value })),
             ...(room.unlock.skills || []).map(value => ({ field: 'skill', value })),
-            ...roomUnlockFacts(room).map(value => ({ field: 'fact', value })),
-            ...roomUnlockActiveGroups(room).map(group => ({ field: 'active', group }))
+            ...roomUnlockFacts(room).map(value => ({ field: 'fact', value }))
         ];
         if (options.length === 0) return;
 
@@ -281,8 +267,6 @@ function ensureRoomOpeners(list, scenario) {
             chosen.profession = option.value;
         } else if (option.field === 'skill') {
             chosen.skill = option.value;
-        } else if (option.field === 'active') {
-            chosen[option.group.field] = randomItem(option.group.values);
         } else {
             chosen[Math.random() < 0.5 ? 'fact1' : 'fact2'] = option.value;
         }
@@ -505,14 +489,6 @@ function generatePlayers(entries, scenario, generation) {
     assignUniqueField(players, 'phobia', POOLS.phobia);
     assignUniqueField(players, 'skill', POOLS.skill);
     assignUniqueField(players, 'character', POOLS.character);
-    assignUniqueField(players, 'repair', POOLS.repair);
-    assignUniqueField(players, 'medical', POOLS.medical);
-    assignUniqueField(players, 'survival', POOLS.survival);
-    assignUniqueField(players, 'combat', POOLS.combat);
-    assignUniqueField(players, 'faith', POOLS.faith);
-    assignUniqueField(players, 'education', POOLS.education);
-    assignUniqueField(players, 'family', POOLS.family);
-    assignUniqueField(players, 'music', POOLS.music);
     assignSharedSlots(players, ['luggage1', 'luggage2'], luggageCandidatePool());
     assignSharedSlots(players, ['fact1', 'fact2'], FACT_POOL);
 
@@ -532,15 +508,11 @@ function generatePlayers(entries, scenario, generation) {
 //  Голосование: план и подсчёт
 // ---------------------------------------------------------------------------
 
-// Автоматический план голосований не растягивается на все характеристики:
-// ручной план может использовать весь диапазон, а авто — первые 11 раундов.
-const AUTO_VOTE_MAX_ROUNDS = 11;
-
 function computeVoteRounds(totalPlayers, survivorsWanted) {
     const eliminationsNeeded = Math.max(0, totalPlayers - survivorsWanted);
     if (eliminationsNeeded === 0) return [];
 
-    const maxRounds = Math.min(REVEALABLE_FIELDS.length, AUTO_VOTE_MAX_ROUNDS);
+    const maxRounds = REVEALABLE_FIELDS.length;
     if (eliminationsNeeded >= maxRounds) {
         const result = [];
         for (let r = 1; r <= maxRounds; r++) result.push(r);
@@ -556,7 +528,7 @@ export function computeVotePlan(totalPlayers, survivorsWanted) {
     const needed = Math.max(0, totalPlayers - survivorsWanted);
     if (needed === 0) return { rounds: [], quotas: {} };
 
-    const maxRounds = Math.min(REVEALABLE_FIELDS.length, AUTO_VOTE_MAX_ROUNDS);
+    const maxRounds = REVEALABLE_FIELDS.length;
     if (needed > maxRounds) {
         const rounds = [];
         const quotas = {};
@@ -644,8 +616,7 @@ export function canPlayerOpenRoom(room, player) {
     return professions.includes(player.profession) ||
         skills.includes(player.skill) ||
         facts.includes(player.fact1) ||
-        facts.includes(player.fact2) ||
-        roomUnlockActiveGroups(room).some(group => playerMatchesActiveGroup(player, group));
+        facts.includes(player.fact2);
 }
 
 function roomAbilityMatches(room, player) {
@@ -665,11 +636,6 @@ function roomAbilityMatches(room, player) {
     if (facts.includes(player.fact2) && player.fact2 !== player.fact1) {
         matches.push({ field: 'fact2', label: 'Факт 2', value: player.fact2 });
     }
-    for (const group of roomUnlockActiveGroups(room)) {
-        if (playerMatchesActiveGroup(player, group)) {
-            matches.push({ field: group.field, label: group.label, value: player[group.field] });
-        }
-    }
 
     return matches;
 }
@@ -685,10 +651,6 @@ function describeRoomUnlock(room) {
     }
     if ((unlock.skills || []).length > 0) {
         parts.push(`навыки: ${unlock.skills.map(value => `«${value}»`).join(', ')}`);
-    }
-    const activeGroups = roomUnlockActiveGroups(room);
-    if (activeGroups.length > 0) {
-        parts.push(`активные умения: ${activeGroups.map(group => `«${group.label}»`).join(', ')}`);
     }
     const facts = roomUnlockFacts(room);
     if (facts.length > 0) {
@@ -1430,15 +1392,7 @@ function getTraitEffectEntries(player, options = {}) {
     push('hobby', 'Хобби', player.hobby, HOBBY_EFFECTS[player.hobby] || {});
     push('phobia', 'Фобия', player.phobia, getPhobiaEffects(player.phobia));
     push('skill', 'Навык', player.skill, SKILL_EFFECTS[player.skill] || {});
-    push('repair', 'Ремонт', player.repair, ACTIVE_TRAIT_EFFECTS.repair);
-    push('medical', 'Медицина', player.medical, ACTIVE_TRAIT_EFFECTS.medical);
-    push('survival', 'Выживание', player.survival, ACTIVE_TRAIT_EFFECTS.survival);
-    push('combat', 'Бой', player.combat, ACTIVE_TRAIT_EFFECTS.combat);
     push('character', 'Характер', player.character, getCharacterEffects(player.character));
-    push('faith', 'Вера', player.faith, (ORDINARY_TRAIT_EFFECTS.faith || {})[player.faith] || {});
-    push('education', 'Образование', player.education, (ORDINARY_TRAIT_EFFECTS.education || {})[player.education] || {});
-    push('family', 'Семья', player.family, (ORDINARY_TRAIT_EFFECTS.family || {})[player.family] || {});
-    push('music', 'Любимая музыка', player.music, (ORDINARY_TRAIT_EFFECTS.music || {})[player.music] || {});
     push('luggage1', 'Багаж 1', player.luggage1, LUGGAGE_EFFECTS[player.luggage1] || {});
     push('luggage2', 'Багаж 2', player.luggage2, LUGGAGE_EFFECTS[player.luggage2] || {});
     push('fact1', 'Факт 1', player.fact1, FACT_EFFECTS[player.fact1] || {});
@@ -1740,7 +1694,6 @@ function buildEndingData(state, final, result) {
             exitAge: ageInfo ? ageInfo.exitAge : null,
             fields: FIELDS.map(field => ({
                 label: field.label,
-                category: field.category || 'ordinary',
                 value: displayValue(field, player),
                 revealed: !!player.revealed[field.key]
             })),
