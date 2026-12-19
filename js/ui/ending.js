@@ -104,6 +104,7 @@ export function endingPanel(app) {
 
     const survivors = toArray(ending.survivors);
     const eliminated = toArray(ending.eliminated);
+    const roomOpeners = toArray(ending.roomOpeners);
     const isHost = !!(app.meta && app.meta.hostUid === app.uid);
 
     return `<div class="end-game-panel ${escapeHtml(ending.type || 'neutral')}">
@@ -116,16 +117,21 @@ export function endingPanel(app) {
         </div>
         ${scoreBlock(ending)}
         ${factorsBlock(ending)}
+        ${roomOpeners.length
+        ? `<div class="ending-room-openers"><span class="ending-roster-label">🔑 Комнаты открыли</span> ${roomOpeners
+            .map(item => `${escapeHtml(item.roomName)} — <b>${escapeHtml(item.name)}</b>`)
+            .join(' · ')}</div>`
+        : ''}
         <div class="ending-roster">
             <p><span class="ending-roster-label">🟢 В бункере</span> ${survivors.map(escapeHtml).join(', ') || 'никто'}</p>
             ${eliminated.length
-                ? `<p><span class="ending-roster-label">🔴 Изгнаны</span> ${eliminated.map(escapeHtml).join(', ')}</p>`
-                : ''}
+        ? `<p><span class="ending-roster-label">🔴 Изгнаны</span> ${eliminated.map(escapeHtml).join(', ')}</p>`
+        : ''}
         </div>
         <div class="end-actions">
             ${isHost
-                ? '<button type="button" data-action="restart">Сыграть снова</button>'
-                : '<p class="waiting-note">Хост может перезапустить игру для этой же комнаты.</p>'}
+        ? '<button type="button" data-action="restart">Сыграть снова</button>'
+        : '<p class="waiting-note">Хост может перезапустить игру для этой же комнаты.</p>'}
         </div>
     </div>`;
 }

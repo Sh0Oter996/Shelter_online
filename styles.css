@@ -42,9 +42,9 @@ body {
     line-height: 1.45;
     color: var(--text);
     background:
-        radial-gradient(1100px 700px at 88% -10%, rgba(245, 178, 26, 0.10), transparent 55%),
-        radial-gradient(900px 600px at -10% 10%, rgba(106, 176, 255, 0.08), transparent 55%),
-        var(--bg);
+            radial-gradient(1100px 700px at 88% -10%, rgba(245, 178, 26, 0.10), transparent 55%),
+            radial-gradient(900px 600px at -10% 10%, rgba(106, 176, 255, 0.08), transparent 55%),
+            var(--bg);
     background-attachment: fixed;
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
@@ -447,8 +447,8 @@ body[data-screen="lobbyScreen"] .app-header { display: none; }
     align-items: center;
     padding-top: calc(6px + var(--safe-top));
     background:
-        radial-gradient(800px 500px at 100% 0%, rgba(245, 178, 26, 0.09), transparent 55%),
-        var(--bg);
+            radial-gradient(800px 500px at 100% 0%, rgba(245, 178, 26, 0.09), transparent 55%),
+            var(--bg);
 }
 #lobbyScreen.active { display: flex; }
 #lobbyScreen > * { width: 100%; max-width: 980px; }
@@ -682,8 +682,8 @@ body[data-screen="lobbyScreen"] .app-header { display: none; }
     flex-direction: column;
     align-items: center;
     background:
-        radial-gradient(800px 500px at 100% 0%, rgba(245, 178, 26, 0.07), transparent 55%),
-        var(--bg);
+            radial-gradient(800px 500px at 100% 0%, rgba(245, 178, 26, 0.07), transparent 55%),
+            var(--bg);
 }
 #gameScreen.active { display: flex; }
 
@@ -975,6 +975,10 @@ body[data-screen="lobbyScreen"] .app-header { display: none; }
 .traits-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
 
 .trait {
+    --trait-accent: #7fa8df;
+    --trait-rgb: 127, 168, 223;
+    position: relative;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -983,12 +987,13 @@ body[data-screen="lobbyScreen"] .app-header { display: none; }
     min-height: 58px;
     margin: 0;
     padding: 10px 12px;
-    background: var(--surface-2);
-    border: 1px solid var(--line);
+    background: linear-gradient(150deg, rgba(var(--trait-rgb), 0.12), rgba(7, 14, 26, 0.96) 72%);
+    border: 1px solid rgba(var(--trait-rgb), 0.36);
+    border-left: 4px solid var(--trait-accent);
     border-radius: 12px;
     text-align: left;
 }
-.trait .label { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); line-height: 1.25; }
+.trait .label { display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.055em; color: var(--trait-accent); line-height: 1.25; }
 .trait .value {
     font-size: 15px;
     font-weight: 700;
@@ -999,22 +1004,48 @@ body[data-screen="lobbyScreen"] .app-header { display: none; }
     -webkit-hyphens: auto;
 }
 .trait .value.long { font-size: 13px; letter-spacing: -0.005em; }
-.trait.revealed { background: rgba(46, 120, 70, 0.16); border-color: rgba(78, 203, 113, 0.35); }
-.trait.revealed .label { color: #9fe6a0; }
-.trait.unrevealed { background: var(--surface); border-style: dashed; }
-.trait.unrevealed .value { color: var(--text-dim); font-weight: 600; }
+.trait.revealed {
+    background: linear-gradient(150deg, rgba(var(--trait-rgb), 0.32), rgba(var(--trait-rgb), 0.10) 72%, rgba(8, 16, 29, 0.94));
+    border-color: rgba(var(--trait-rgb), 0.78);
+    border-left-color: var(--trait-accent);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 10px rgba(0, 0, 0, 0.18);
+}
+.trait.revealed .label { color: var(--trait-accent); }
+.trait.revealed .value { color: #fff; }
+.trait.unrevealed {
+    background: linear-gradient(150deg, rgba(var(--trait-rgb), 0.08), rgba(4, 9, 18, 0.97) 78%);
+    border: 1.5px dashed rgba(var(--trait-rgb), 0.52);
+    border-left: 4px solid rgba(var(--trait-rgb), 0.72);
+}
+.trait.unrevealed .label { color: #a9bdd8; }
+.trait.unrevealed .value { color: #eef5ff; font-weight: 700; }
+
+/* Цветовые тона характеристик: даже в чужой ход карточки остаются контрастными. */
+.trait-field-profession { --trait-accent: #ffd166; --trait-rgb: 255, 209, 102; }
+.trait-field-sex { --trait-accent: #5eead4; --trait-rgb: 94, 234, 212; }
+.trait-field-orientation { --trait-accent: #f0abfc; --trait-rgb: 240, 171, 252; }
+.trait-field-health { --trait-accent: #ff7d8f; --trait-rgb: 255, 125, 143; }
+.trait-field-age { --trait-accent: #ffa94d; --trait-rgb: 255, 169, 77; }
+.trait-field-hobby { --trait-accent: #b197fc; --trait-rgb: 177, 151, 252; }
+.trait-field-phobia { --trait-accent: #f472b6; --trait-rgb: 244, 114, 182; }
+.trait-field-skill { --trait-accent: #38bdf8; --trait-rgb: 56, 189, 248; }
+.trait-field-character { --trait-accent: #fbbf24; --trait-rgb: 251, 191, 36; }
+.trait-field-luggage1, .trait-field-luggage2 { --trait-accent: #34d399; --trait-rgb: 52, 211, 153; }
+.trait-field-fact1, .trait-field-fact2 { --trait-accent: #93a8ff; --trait-rgb: 147, 168, 255; }
 
 .trait-button {
+    --trait-accent: #ffd166;
     width: 100%;
     min-height: 66px;
-    background: rgba(245, 178, 26, 0.08);
-    border: 1.5px dashed var(--accent);
-    box-shadow: none;
+    background: linear-gradient(150deg, rgba(255, 209, 102, 0.22), rgba(245, 178, 26, 0.08) 70%, rgba(8, 16, 29, 0.9));
+    border: 1.5px solid var(--accent);
+    border-left: 4px solid #ffd166;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 3px 12px rgba(0, 0, 0, 0.2);
     font-weight: 400;
     transition: background 0.15s ease, transform 0.1s ease;
 }
-.trait-button:hover { background: rgba(245, 178, 26, 0.16); filter: none; }
-.trait-button .label { color: var(--accent-soft); font-weight: 700; }
+.trait-button:hover { background: linear-gradient(150deg, rgba(255, 209, 102, 0.34), rgba(245, 178, 26, 0.16)); filter: none; transform: translateY(-1px); }
+.trait-button .label { color: #ffd479; font-weight: 800; }
 .trait-button .value { color: #fff; }
 
 .secret-card {
@@ -1069,6 +1100,17 @@ body[data-screen="lobbyScreen"] .app-header { display: none; }
     font-size: 12px;
     line-height: 1.5;
 }
+.host-expel-panel {
+    margin: 12px 0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(239, 83, 107, 0.5);
+    background: rgba(58, 22, 22, 0.55);
+}
+.host-expel-panel .hint { margin-top: 0; }
+.host-expel-title { margin: 0 0 4px; color: #ffb3be; font-weight: 800; }
+.host-expel-panel .action-label { display: block; margin: 8px 0; font-size: 13px; color: var(--text-dim); }
+.host-expel-panel select { width: 100%; margin-top: 5px; }
 
 /* ход / ожидание */
 .turn-card, .waiting-card { border-color: #2a4a6e; }
@@ -1275,6 +1317,17 @@ body[data-screen="lobbyScreen"] .app-header { display: none; }
 .ending-factor.strong .ending-factor-points { color: var(--success); }
 .ending-factor.weak .ending-factor-points { color: var(--danger-soft); }
 
+.ending-room-openers {
+    padding: 9px 12px;
+    margin-bottom: 8px;
+    border-radius: 12px;
+    background: rgba(12, 36, 34, 0.72);
+    border: 1px solid rgba(94, 234, 212, 0.32);
+    color: var(--text-dim);
+    font-size: 13px;
+    line-height: 1.55;
+}
+.ending-room-openers b { color: #ccfbf1; }
 .ending-roster {
     padding: 10px 12px;
     margin-bottom: 4px;

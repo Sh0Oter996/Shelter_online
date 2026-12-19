@@ -2,6 +2,7 @@
 
 import { FIELDS, REVEALABLE_FIELDS, RESOURCE_META, CUSTOM_MARKER } from '../config.js';
 import { endingPanel } from './ending.js';
+import { getSwappableLuggageSlots } from '../game/engine.js';
 import {
     $, escapeHtml, openModal, closeModal, toast, copyText, shareLink,
     phaseLabel, isOnline, isStale
@@ -79,7 +80,21 @@ export function initGameUI(app) {
 
     $('gameMenuBtn').addEventListener('click', () => {
         if (appRef && appRef.code) $('menuCode').textContent = appRef.code;
+        renderHostExpelControls(appRef);
         openModal('gameMenuModal');
+    });
+    $('hostExpelBtn').addEventListener('click', async () => {
+        if (!appRef || !appRef.state) return;
+        const targetUid = $('hostExpelTarget') ? $('hostExpelTarget').value : '';
+        const target = toArray(appRef.state.players).find(player => player.uid === targetUid);
+        if (!target) {
+            toast('Выберите живого игрока для изгнания.', 'error');
+            return;
+        }
+        const ok = confirm(`Досрочно изгнать игрока «${target.name}»? Его изгнание засчитается в ближайшее голосование и уменьшит его квоту.`);
+        if (!ok) return;
+        closeModal('gameMenuModal');
+        await send(appRef, 'expel', { targetUid });
     });
     $('copyGameCodeBtn').addEventListener('click', async () => {
         const ok = await copyText(appRef && appRef.code);
@@ -302,6 +317,7 @@ export function renderGame(app) {
     renderBunkerBar(app);
     renderHostBanner(app);
     renderGameNotifications(app);
+    renderHostExpelControls(app);
 
     if (!app.state) {
         setPaneHtml($('gamePanels'), `<div class="card loading-card"><div class="spinner"></div><p>Синхронизируем состояние партии…</p></div>`);
@@ -352,6 +368,26 @@ function renderHostBanner(app) {
     }
     const hostPresence = app.presence && app.presence[app.meta.hostUid];
     banner.hidden = isOnline(hostPresence);
+}
+
+function renderHostExpelControls(app) {
+    const panel = $('hostExpelPanel');
+    const select = $('hostExpelTarget');
+    const button = $('hostExpelBtn');
+    if (!panel || !select || !button) return;
+    const state = app && app.state;
+    const isHost = !!(app && app.meta && app.meta.hostUid === app.uid);
+    const playing = !!(state && state.status === 'playing' && state.phase !== 'ended');
+    const alive = playing ? toArray(state.players).filter(player => player.alive) : [];
+    const canExpel = isHost && playing && alive.length > (Number(state.survivorsTarget) || 0);
+    panel.hidden = !canExpel;
+    if (!canExpel) return;
+    const previous = select.value;
+    select.innerHTML = alive.map(player =>
+        `<option value="${escapeHtml(player.uid)}">${escapeHtml(player.name)}${player.uid === app.uid ? ' (вы)' : ''}</option>`
+    ).join('');
+    if (alive.some(player => player.uid === previous)) select.value = previous;
+    button.disabled = alive.length === 0;
 }
 
 function renderGameNotifications(app) {
@@ -536,8 +572,8 @@ function storyPanel(app) {
         <div class="resources-bar">${resourceChips(state.baseResources, state.baseStability)}</div>
         <p class="hint">Все игроки изучают историю. Полное описание комнат — во вкладке «Бункер».</p>
         ${isHost
-            ? `<button data-action="begin">Войти в бункер и начать раунд 1</button>`
-            : `<p class="waiting-note">Ждём, пока хост начнёт раунд.</p>`}
+        ? `<button data-action="begin">Войти в бункер и начать раунд 1</button>`
+        : `<p class="waiting-note">Ждём, пока хост начнёт раунд.</p>`}
     </div>`;
 }
 
@@ -584,8 +620,8 @@ function ownCardPanel(app, compact = false) {
                 <h3>Вы в комнате, но не в этой партии</h3>
                 <p>Игра началась, когда вас ещё не было в списке участников. Карточки и хода у вас нет.</p>
                 ${isHost
-                    ? `<button type="button" data-action="restart">Перезапустить партию</button>`
-                    : '<p class="waiting-note">Попросите хоста перезапустить партию.</p>'}
+                ? `<button type="button" data-action="restart">Перезапустить партию</button>`
+                : '<p class="waiting-note">Попросите хоста перезапустить партию.</p>'}
             </div>`;
         }
         return `<div class="card"><p class="hint">Загружаем вашу карточку…</p></div>`;
@@ -607,14 +643,14 @@ function ownCardPanel(app, compact = false) {
         const canReveal = myTurn && alive && !revealed;
 
         if (canReveal) {
-            return `<button type="button" class="trait trait-button ${player[field.key] === CUSTOM_MARKER ? 'custom' : ''}"
+            return `<button type="button" class="trait trait-field-${field.key} trait-button ${player[field.key] === CUSTOM_MARKER ? 'custom' : ''}"
                 data-action="reveal" data-key="${field.key}">
                 <span class="label">${escapeHtml(field.label)} · раскрыть</span>
                 <span class="value${valueClass(value)}">${escapeHtml(value)}</span>
             </button>`;
         }
 
-        return `<div class="trait ${revealed ? 'revealed' : 'unrevealed'}">
+        return `<div class="trait trait-field-${field.key} ${revealed ? 'revealed' : 'unrevealed'}">
             <span class="label">${escapeHtml(field.label)}${revealed ? '' : ' · скрыто от других'}</span>
             <span class="value${valueClass(value)}">${escapeHtml(value)}</span>
         </div>`;
@@ -628,10 +664,10 @@ function ownCardPanel(app, compact = false) {
             <div class="secret-card-name">${escapeHtml(actionCard.icon || '')} ${escapeHtml(actionCard.name)}</div>
             <div class="secret-card-desc">${escapeHtml(actionCard.desc)}</div>
             ${player.actionCardUsed
-                ? '<div class="secret-card-state used">Карта использована</div>'
-                : (myTurn && alive
-                    ? `<button type="button" class="card-btn" data-action="open-action">Активировать карту</button>`
-                    : '<div class="secret-card-state">Можно активировать только в свой ход.</div>')}
+            ? '<div class="secret-card-state used">Карта использована</div>'
+            : (myTurn && alive
+                ? `<button type="button" class="card-btn" data-action="open-action">Активировать карту</button>`
+                : '<div class="secret-card-state">Можно активировать только в свой ход.</div>')}
         </div>`;
     }
 
@@ -658,15 +694,15 @@ function ownCardPanel(app, compact = false) {
     const abilities = toArray(hand.roomAbilities);
     const abilityBlock = abilities.length
         ? `<div class="room-ability-note">
-            <div class="room-ability-title">🚪 Вы можете помочь бункеру</div>
-            <p>Если вы пройдёте в бункер, у вас будет доступ к этим комнатам:</p>
+            <div class="room-ability-title">🔑 Ваша зона ответственности</div>
+            <p>Вы — единственный хранитель этой комнаты. Если доживёте до финала, она откроется; никто другой открыть её не сможет:</p>
             <ul>${abilities.map(ability => {
-                const matches = toArray(ability.matches)
-                    .map(match => `${escapeHtml(match.label)} «${escapeHtml(match.value)}»`)
-                    .join(', ');
-                return `<li>${ability.action === 'починить' ? '🔧 починить' : '🔓 открыть'} «${escapeHtml(ability.roomName)}» — ${matches}</li>`;
-            }).join('')}</ul>
-            <p class="hint">Это напоминание видите только вы.</p>
+            const matches = toArray(ability.matches)
+                .map(match => `${escapeHtml(match.label)} «${escapeHtml(match.value)}»`)
+                .join(', ');
+            return `<li>${ability.action === 'починить' ? '🔧 починить' : '🔓 открыть'} «${escapeHtml(ability.roomName)}»${matches ? ` — ${matches}` : ' — личный допуск'}</li>`;
+        }).join('')}</ul>
+            <p class="hint">Личность хранителя видите только вы. Если вас изгонят, комната останется закрытой навсегда.</p>
            </div>`
         : '';
 
@@ -685,12 +721,12 @@ function ownCardPanel(app, compact = false) {
             <span class="badge ${alive ? 'alive-badge' : 'dead-badge'}">${alive ? 'в игре' : 'изгнан(а)'}</span>
         </div>
         <div class="base-traits">
-            <div class="trait revealed"><span class="label">Профессия</span><span class="value${valueClass(profession)}">${escapeHtml(profession)}</span></div>
-            <div class="trait revealed"><span class="label">Пол</span><span class="value${valueClass(sex)}">${escapeHtml(sex)}</span></div>
+            <div class="trait trait-field-profession revealed"><span class="label">Профессия</span><span class="value${valueClass(profession)}">${escapeHtml(profession)}</span></div>
+            <div class="trait trait-field-sex revealed"><span class="label">Пол</span><span class="value${valueClass(sex)}">${escapeHtml(sex)}</span></div>
         </div>
         ${statusHint}
         ${myTurn ? traitsBlock + secretBlocks : secretBlocks + traitsBlock}
-        ${isHost ? `<p class="host-note">👑 Вы хост: только вы можете начинать раунды, продолжать после голосований и перезапускать игру. Держите вкладку открытой.</p>` : ''}
+        ${isHost ? `<p class="host-note">👑 Вы хост: только вы можете начинать раунды, продолжать после голосований, досрочно изгонять игроков через меню ⋯ и перезапускать игру. Держите вкладку открытой.</p>` : ''}
     </div>`;
 }
 
@@ -732,9 +768,9 @@ function revealStatusPanel(app) {
         <p>Игрок раскрывает одну характеристику. Как только он закончит, ход перейдёт дальше автоматически.</p>
         <div class="thinking-dots"><span></span><span></span><span></span></div>
         ${canSkip
-            ? `<button type="button" class="skip-btn" data-action="skip">Пропустить ход «${escapeHtml(current.name)}»</button>
+        ? `<button type="button" class="skip-btn" data-action="skip">Пропустить ход «${escapeHtml(current.name)}»</button>
                <p class="hint">Игрок давно не выходит на связь. Пропуск не раскрывает его характеристики.</p>`
-            : ''}
+        : ''}
         ${isHost ? hostNote() : ''}
     </div>`;
 }
@@ -785,8 +821,8 @@ function votePanel(app) {
         ${quota}
         <p class="vote-last-result">${escapeHtml(vote.lastOutcome || '')}</p>
         ${voter
-            ? `<p>Голосует: <span class="player-tag">${escapeHtml(voter.name)}</span></p>`
-            : '<p>Голосование завершается…</p>'}
+        ? `<p>Голосует: <span class="player-tag">${escapeHtml(voter.name)}</span></p>`
+        : '<p>Голосование завершается…</p>'}
         <div class="vote-progress">
             Проголосовало: <b>${progress}</b>
         </div>
@@ -794,9 +830,9 @@ function votePanel(app) {
         <p class="hint">Голоса анонимны. Результаты появятся, когда проголосуют все.</p>
         ${!me || !me.alive ? '<p class="hint">Вы выбыли и наблюдаете за голосованием.</p>' : ''}
         ${canSkip
-            ? `<button type="button" class="skip-btn" data-action="skip">Пропустить голос «${escapeHtml(voter.name)}»</button>
+        ? `<button type="button" class="skip-btn" data-action="skip">Пропустить голос «${escapeHtml(voter.name)}»</button>
                <p class="hint">Игрок давно не выходит на связь. Его голос не будет учтён.</p>`
-            : ''}
+        : ''}
         ${isHost ? hostNote() : ''}
     </div>`;
 }
@@ -820,8 +856,8 @@ function voteResultsPanel(app) {
         <div class="tally-list">${rows}</div>
         <p class="vote-last-result">${escapeHtml(vote.lastOutcome || '')}</p>
         ${isHost
-            ? `<button type="button" data-action="continue">Продолжить</button>`
-            : '<p class="waiting-note">Ждём, пока хост продолжит игру.</p>'}
+        ? `<button type="button" data-action="continue">Продолжить</button>`
+        : '<p class="waiting-note">Ждём, пока хост продолжит игру.</p>'}
     </div>`;
 }
 
@@ -844,9 +880,9 @@ function deciderPanel(app) {
         <p><b>Выбывшие:</b> ${eliminated.map(p => `<span class="player-tag">${escapeHtml(p.name)}</span>`).join(', ') || 'никого'}</p>
         <p><b>Кандидаты:</b> ${candidates.map(p => `<span class="player-tag">${escapeHtml(p.name)}</span>`).join(', ')}</p>
         ${hand && hand.isDecider
-            ? `<div class="vote-buttons">${buttons}</div>
+        ? `<div class="vote-buttons">${buttons}</div>
                <p class="vote-private-note">Совещайтесь вместе. Засчитается первый нажатый голос.</p>`
-            : `<p class="waiting-note">Ждём решения выбывших игроков.</p>`}
+        : `<p class="waiting-note">Ждём решения выбывших игроков.</p>`}
     </div>`;
 }
 
@@ -950,17 +986,19 @@ function renderStoryContent(app) {
 
         let note = '';
         if (status === 'open') {
-            note = '<div class="room-note ok">Доступна. Содержимое учитывается в финале.</div>';
+            note = room.locked || room.broken
+                ? `<div class="room-note ok">🔓 Открыта личным хранителем${room.openAtEndKeeper ? `: <b>${escapeHtml(room.openAtEndKeeper)}</b>` : ''}. Содержимое учитывается в финале.</div>`
+                : '<div class="room-note ok">Доступна. Содержимое учитывается в финале.</div>';
         } else if (!room.hasOpenerEver) {
-            note = '<div class="room-warning">⚠️ В игре нет игрока, способного открыть эту комнату — ни по профессии, ни по навыку, ни по факту.</div>';
+            note = '<div class="room-warning">⚠️ У этой комнаты нет назначенного хранителя — она не откроется.</div>';
         } else if (!room.hasOpenerAlive) {
-            note = '<div class="room-warning">⚠️ Подходящий игрок был, но его изгнали — комната не откроется.</div>';
+            note = '<div class="room-warning">⚠️ Хранитель этой комнаты изгнан — она останется закрытой навсегда. Другого открывающего нет.</div>';
         } else if (state.phase === 'ended') {
             note = room.openAtEnd
-                ? '<div class="room-note ok">Открыта: подходящий игрок прошёл в бункер.</div>'
-                : '<div class="room-note bad">Закрыта: подходящий игрок не прошёл в бункер.</div>';
+                ? `<div class="room-note ok">Открыта: её хранитель${room.openAtEndKeeper ? ` <b>${escapeHtml(room.openAtEndKeeper)}</b>` : ''} прошёл в бункер.</div>`
+                : '<div class="room-note bad">Закрыта: её хранитель не прошёл в бункер.</div>';
         } else {
-            note = '<div class="room-note">В игре есть игрок, способный открыть комнату по профессии, навыку или факту. Она откроется в финале, если он пройдёт в бункер.</div>';
+            note = '<div class="room-note">🔑 У комнаты есть личный хранитель. Она откроется в финале, только если он выживет. Личность хранителя скрыта; другие специалисты открыть её не смогут.</div>';
         }
 
         return `<div class="room-card ${escapeHtml(status)}">
@@ -1008,7 +1046,20 @@ export function openActionModal(app) {
         `<option value="${escapeHtml(target.uid)}">${escapeHtml(target.name)}</option>`
     ).join('');
 
+    const ownerSlots = card.kind === 'swap_luggage'
+        ? getSwappableLuggageSlots(hand.player)
+        : [];
+    const slotLabel = key => (FIELDS.find(field => field.key === key) || {}).label || key;
+    const ownerSlotChooser = ownerSlots.length > 1
+        ? `<label class="action-label">Какой ваш багаж предложить для обмена?
+                <select id="actionOwnerSlot">${ownerSlots.map(key =>
+            `<option value="${escapeHtml(key)}">${escapeHtml(slotLabel(key))} — ${escapeHtml(hand.player[key])}</option>`
+        ).join('')}</select>
+            </label>`
+        : '';
+
     $('actionModalBody').innerHTML = `
+        ${ownerSlotChooser}
         <label class="action-label">Выберите игрока:
             <select id="actionTarget">${targetOptions}</select>
         </label>
@@ -1047,6 +1098,27 @@ export function openActionModal(app) {
             if (!field) {
                 preview.textContent = 'Неизвестная характеристика.';
                 applyBtn.disabled = true;
+            } else if (field.key === 'luggage1' || field.key === 'luggage2') {
+                const ownSlots = getSwappableLuggageSlots(owner);
+                if (!ownSlots.includes(field.key)) {
+                    preview.innerHTML = `У вас «${escapeHtml(field.label)}» ещё не открыт или пуст.`;
+                    applyBtn.disabled = true;
+                    return;
+                }
+                const targetSlots = getSwappableLuggageSlots(target);
+                if (targetSlots.length === 0) {
+                    preview.innerHTML = `У игрока <b>${escapeHtml(target.name)}</b> нет раскрытого багажа.`;
+                    applyBtn.disabled = true;
+                    return;
+                }
+                const targetSlot = targetSlots.includes(field.key) ? field.key : targetSlots[0];
+                if (owner[field.key] === target[targetSlot]) {
+                    preview.innerHTML = `У вас с <b>${escapeHtml(target.name)}</b> одинаковый багаж — обмен ничего не изменит.`;
+                    applyBtn.disabled = true;
+                    return;
+                }
+                preview.innerHTML = `Ваш <b>${escapeHtml(field.label)}</b> «${escapeHtml(owner[field.key])}» меняется на <b>${escapeHtml(slotLabel(targetSlot))}</b> «${escapeHtml(target[targetSlot])}» игрока <b>${escapeHtml(target.name)}</b>.`;
+                applyBtn.disabled = false;
             } else if (!owner.revealed[field.key]) {
                 preview.innerHTML = `У вас «${escapeHtml(field.label)}» ещё не открыта.`;
                 applyBtn.disabled = true;
@@ -1057,6 +1129,33 @@ export function openActionModal(app) {
                 preview.innerHTML = `Обмен «<b>${escapeHtml(field.label)}</b>» с игроком <b>${escapeHtml(target.name)}</b>.`;
                 applyBtn.disabled = false;
             }
+            return;
+        }
+
+        if (card.kind === 'swap_luggage') {
+            const owner = hand.player;
+            const ownSlots = getSwappableLuggageSlots(owner);
+            if (ownSlots.length === 0) {
+                preview.textContent = 'У вас нет раскрытого багажа для обмена.';
+                applyBtn.disabled = true;
+                return;
+            }
+            const targetSlots = getSwappableLuggageSlots(target);
+            if (targetSlots.length === 0) {
+                preview.innerHTML = `У игрока <b>${escapeHtml(target.name)}</b> нет раскрытого багажа.`;
+                applyBtn.disabled = true;
+                return;
+            }
+            const slotSelect = $('actionOwnerSlot');
+            const ownerSlot = slotSelect && ownSlots.includes(slotSelect.value) ? slotSelect.value : ownSlots[0];
+            const targetSlot = targetSlots.includes(ownerSlot) ? ownerSlot : targetSlots[0];
+            if (owner[ownerSlot] === target[targetSlot]) {
+                preview.innerHTML = `У вас с <b>${escapeHtml(target.name)}</b> одинаковый багаж — обмен ничего не изменит.`;
+                applyBtn.disabled = true;
+                return;
+            }
+            preview.innerHTML = `Ваш <b>${escapeHtml(slotLabel(ownerSlot))}</b> «${escapeHtml(owner[ownerSlot])}» меняется на <b>${escapeHtml(slotLabel(targetSlot))}</b> «${escapeHtml(target[targetSlot])}» игрока <b>${escapeHtml(target.name)}</b>.`;
+            applyBtn.disabled = false;
             return;
         }
 
@@ -1071,6 +1170,7 @@ export function openActionModal(app) {
     };
 
     $('actionTarget').addEventListener('change', updatePreview);
+    if ($('actionOwnerSlot')) $('actionOwnerSlot').addEventListener('change', updatePreview);
     updatePreview();
     openModal('actionModal');
 }
@@ -1081,8 +1181,9 @@ function applyActionCard(app) {
         toast('Выберите цель карты.', 'error');
         return;
     }
+    const ownerSlot = $('actionOwnerSlot') ? $('actionOwnerSlot').value : '';
     closeModal('actionModal');
-    send(app, 'action', { targetUid });
+    send(app, 'action', { targetUid, ...(ownerSlot ? { slot: ownerSlot } : {}) });
 }
 
 // ---------------------------------------------------------------------------

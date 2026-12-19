@@ -7,7 +7,7 @@
 //  При изменении файлов игры поднимайте VERSION.
 // ============================================================================
 
-const VERSION = 'shelter-v6';
+const VERSION = 'shelter-v7';
 const CACHE_NAME = `shelter-shell-${VERSION}`;
 
 const PRECACHE = [
@@ -21,6 +21,16 @@ const PRECACHE = [
     './js/utils.js',
     './js/pwa.js',
     './js/game/engine.js',
+    './js/game/balance.js',
+    './js/scenarios/index.js',
+    './js/scenarios/nuclear.js',
+    './js/scenarios/pandemic.js',
+    './js/scenarios/flood.js',
+    './js/scenarios/ai.js',
+    './js/scenarios/zombie.js',
+    './js/scenarios/volcano.js',
+    './js/scenarios/alien.js',
+    './js/scenarios/frost.js',
     './js/net/backend.js',
     './js/net/firebase-backend.js',
     './js/net/host-controller.js',
@@ -29,7 +39,7 @@ const PRECACHE = [
     './js/ui/home.js',
     './js/ui/lobby.js',
     './js/ui/game.js',
-    './js/vendor/qrcode.js',
+    './js/ui/ending.js',
     './icons/icon-192.png',
     './icons/icon-512.png',
     './icons/icon-maskable-512.png',

@@ -306,6 +306,14 @@
     <div class="sheet-handle" aria-hidden="true"></div>
     <h2>Меню игры</h2>
     <p class="hint">Комната <b id="menuCode">------</b> <span id="menuMode" class="muted"></span></p>
+    <div id="hostExpelPanel" class="host-expel-panel" hidden>
+      <p class="host-expel-title">👑 Досрочное изгнание</p>
+      <p class="hint">Изгнать игрока можно в любой момент партии. Это изгнание засчитается в ближайшее голосование и уменьшит его квоту на одного человека.</p>
+      <label class="action-label">Кого изгнать?
+        <select id="hostExpelTarget"></select>
+      </label>
+      <button id="hostExpelBtn" class="danger-btn btn-block" type="button">Изгнать выбранного игрока</button>
+    </div>
     <div class="sheet-actions">
       <button id="copyGameCodeBtn" class="sheet-action" type="button">📋 Скопировать код комнаты</button>
       <button id="shareGameBtn" class="sheet-action" type="button">🔗 Пригласить друзей</button>

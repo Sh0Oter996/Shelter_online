@@ -17,7 +17,6 @@ import {
     DEFAULT_GENERATION,
     RESOURCE_META,
     HEALTH_GOOD,
-    HEALTH_MILD,
     HEALTH_MODERATE,
     HEALTH_SEVERE,
     HEALTH_NEUTRAL,
@@ -53,6 +52,8 @@ export const MIN_PLAYERS = 4;
 export const MAX_PLAYERS = 15;
 export const LOG_LIMIT = 120;
 export const STATE_VERSION = 2;
+export const MIN_AGE = 15;
+export const MAX_AGE = 100;
 
 export { getScenario, evaluateEnding };
 
@@ -141,6 +142,7 @@ export function createLobbyState({ code = '', hostUid = '' } = {}) {
         baseStability: 0,
         discoveredRoomIds: [],
         openedRoomIds: [],
+        roomAssignments: {},
         final: null,
         ending: null,
         log: [],
@@ -172,6 +174,7 @@ export function normalizeState(raw) {
     state.baseResources = toObject(raw.baseResources);
     state.discoveredRoomIds = toArray(raw.discoveredRoomIds);
     state.openedRoomIds = toArray(raw.openedRoomIds);
+    state.roomAssignments = toObject(raw.roomAssignments);
     state.log = toArray(raw.log).map(entry => ({
         id: Number(entry && entry.id) || 0,
         text: String((entry && entry.text) || ''),
@@ -226,51 +229,244 @@ function roomUnlockFacts(room) {
     ])];
 }
 
-function canOpenRoomForGuarantee(room, player) {
-    const unlock = room.unlock || {};
-    const professions = unlock.professions || [];
-    const skills = unlock.skills || [];
-    const facts = roomUnlockFacts(room);
-    return professions.includes(player.profession) ||
-        skills.includes(player.skill) ||
-        facts.includes(player.fact1) ||
-        facts.includes(player.fact2);
+// ---------------------------------------------------------------------------
+//  Хранители комнат: один игрок — одна комната, одна комната — один игрок
+// ---------------------------------------------------------------------------
+
+export function gatedRooms(scenario) {
+    if (!scenario) return [];
+    return scenario.rooms.filter(room => room.locked || room.broken);
 }
 
-function ensureRoomOpeners(list, scenario) {
-    if (!scenario) return;
-    const rooms = scenario.rooms.filter(room => (room.locked || room.broken) && room.unlock);
+// Сильнейшее совпадение: профессия > навык > факт. Именно этот уровень
+// используется и для приоритета распределения, и для подсказок хранителю.
+export function roomQualificationLevel(room, player) {
+    if (!room || !room.unlock || !player) return null;
+    const unlock = room.unlock;
+    if ((unlock.professions || []).includes(player.profession)) return 'profession';
+    if ((unlock.skills || []).includes(player.skill)) return 'skill';
+    const facts = roomUnlockFacts(room);
+    if (facts.includes(player.fact1) || facts.includes(player.fact2)) return 'fact';
+    return null;
+}
 
-    rooms.forEach(room => {
-        if (list.some(p => canOpenRoomForGuarantee(room, p))) return;
+const QUALIFICATION_RANK = { profession: 0, skill: 1, fact: 2 };
 
-        const isSoleOpener = player => rooms.some(other => {
-            if (other === room) return false;
-            if (!canOpenRoomForGuarantee(other, player)) return false;
-            return !list.some(q => q !== player && canOpenRoomForGuarantee(other, q));
-        });
+function compareScores(a, b) {
+    for (let index = 0; index < a.length; index += 1) {
+        if (a[index] !== b[index]) return a[index] - b[index];
+    }
+    return 0;
+}
 
-        let candidates = list.filter(p => !isSoleOpener(p));
-        if (candidates.length === 0) candidates = list;
-        if (candidates.length === 0) return;
+// Максимальное число комнат, которые можно закрыть разными игроками.
+// Нужно только для этапа доукомплектования; финальное распределение
+// выбирается функцией findBestKeeperMatching ниже.
+function maximumCardinalityMatching(players, rooms) {
+    const playerToRoom = new Map();
 
-        const chosen = randomItem(candidates);
-        const options = [
-            ...(room.unlock.professions || []).map(value => ({ field: 'profession', value })),
-            ...(room.unlock.skills || []).map(value => ({ field: 'skill', value })),
-            ...roomUnlockFacts(room).map(value => ({ field: 'fact', value }))
-        ];
-        if (options.length === 0) return;
-
-        const option = randomItem(options);
-        if (option.field === 'profession') {
-            chosen.profession = option.value;
-        } else if (option.field === 'skill') {
-            chosen.skill = option.value;
-        } else {
-            chosen[Math.random() < 0.5 ? 'fact1' : 'fact2'] = option.value;
+    const tryAssign = (roomIndex, seenPlayers) => {
+        for (let playerIndex = 0; playerIndex < players.length; playerIndex += 1) {
+            if (seenPlayers.has(playerIndex)) continue;
+            if (!roomQualificationLevel(rooms[roomIndex], players[playerIndex])) continue;
+            seenPlayers.add(playerIndex);
+            if (!playerToRoom.has(playerIndex) || tryAssign(playerToRoom.get(playerIndex), seenPlayers)) {
+                playerToRoom.set(playerIndex, roomIndex);
+                return true;
+            }
         }
+        return false;
+    };
+
+    for (let roomIndex = 0; roomIndex < rooms.length; roomIndex += 1) {
+        tryAssign(roomIndex, new Set());
+    }
+
+    const roomToPlayer = new Map();
+    playerToRoom.forEach((roomIndex, playerIndex) => roomToPlayer.set(roomIndex, playerIndex));
+    return { playerToRoom, roomToPlayer, size: roomToPlayer.size };
+}
+
+// Ищем полное распределение, лексикографически максимизируя:
+// число комнат с хранителем-профессионалом, затем с навыком, затем с фактом.
+// Внутри полного равенства вариант выбирается случайно (взвешенно по числу
+// оптимальных продолжений), чтобы не давать преимущества порядку мест.
+function findBestKeeperMatching(players, rooms) {
+    const options = rooms.map(room => {
+        const list = [];
+        players.forEach((player, playerIndex) => {
+            const level = roomQualificationLevel(room, player);
+            if (level) list.push({ playerIndex, rank: QUALIFICATION_RANK[level] });
+        });
+        return list;
     });
+    const memo = new Map();
+
+    const solve = (roomIndex, usedMask) => {
+        if (roomIndex >= rooms.length) return { score: [0, 0, 0], ways: 1 };
+        const key = `${roomIndex}:${usedMask}`;
+        if (memo.has(key)) return memo.get(key);
+
+        let best = null;
+        for (const option of options[roomIndex]) {
+            const bit = 1 << option.playerIndex;
+            if (usedMask & bit) continue;
+            const rest = solve(roomIndex + 1, usedMask | bit);
+            if (!rest) continue;
+            const score = rest.score.slice();
+            score[option.rank] += 1;
+            if (!best || compareScores(score, best.score) > 0) {
+                best = { score, ways: rest.ways };
+            } else if (compareScores(score, best.score) === 0) {
+                best.ways += rest.ways;
+            }
+        }
+        memo.set(key, best);
+        return best;
+    };
+
+    const best = solve(0, 0);
+    if (!best) return null;
+
+    const assignment = {};
+    let usedMask = 0;
+    for (let roomIndex = 0; roomIndex < rooms.length; roomIndex += 1) {
+        const target = solve(roomIndex, usedMask);
+        const choices = [];
+        let totalWays = 0;
+        for (const option of options[roomIndex]) {
+            const bit = 1 << option.playerIndex;
+            if (usedMask & bit) continue;
+            const rest = solve(roomIndex + 1, usedMask | bit);
+            if (!rest) continue;
+            const score = rest.score.slice();
+            score[option.rank] += 1;
+            if (compareScores(score, target.score) !== 0) continue;
+            choices.push({ option, ways: rest.ways });
+            totalWays += rest.ways;
+        }
+        let roll = Math.random() * totalWays;
+        let chosen = choices[choices.length - 1];
+        for (const choice of choices) {
+            roll -= choice.ways;
+            if (roll < 0) {
+                chosen = choice;
+                break;
+            }
+        }
+        assignment[rooms[roomIndex].id] = chosen.option.playerIndex;
+        usedMask |= 1 << chosen.option.playerIndex;
+    }
+
+    return { assignment, score: best.score };
+}
+
+function fieldValues(player, type) {
+    if (type === 'fact') return [player.fact1, player.fact2];
+    return [player[type]];
+}
+
+function setFieldValue(player, type, slot, value) {
+    if (type === 'fact') player[slot] = value;
+    else player[type] = value;
+}
+
+// Гарантируем, что каждая закрытая/неисправная комната получит отдельного
+// подходящего хранителя. Если естественного паросочетания нет, свободному
+// (ещё не назначенному) игроку выдаётся подходящее значение:
+// сначала факт, затем навык, затем профессия.
+function ensureRoomKeepers(players, scenario) {
+    const rooms = gatedRooms(scenario);
+    if (rooms.length === 0) return {};
+    if (rooms.length > players.length) {
+        throw new Error('Закрытых комнат больше, чем игроков: невозможно назначить по одному хранителю на комнату.');
+    }
+
+    let guard = 0;
+    while (guard++ < rooms.length * 4 + 8) {
+        const matching = maximumCardinalityMatching(players, rooms);
+        if (matching.size === rooms.length) break;
+
+        const uncovered = rooms
+            .map((_, roomIndex) => roomIndex)
+            .filter(roomIndex => !matching.roomToPlayer.has(roomIndex));
+        const unused = players
+            .map((_, playerIndex) => playerIndex)
+            .filter(playerIndex => !matching.playerToRoom.has(playerIndex));
+        if (unused.length === 0) {
+            throw new Error('Не удалось найти отдельного хранителя для каждой комнаты.');
+        }
+
+        let changed = false;
+        for (const roomIndex of shuffle(uncovered)) {
+            if (changed) break;
+            const room = rooms[roomIndex];
+            const unlock = room.unlock || {};
+            const candidatesByType = {
+                fact: roomUnlockFacts(room),
+                skill: unlock.skills || [],
+                profession: unlock.professions || []
+            };
+
+            for (const type of ['fact', 'skill', 'profession']) {
+                if (changed) break;
+                const usedValues = new Set(players.flatMap(player => fieldValues(player, type)));
+                const available = shuffle(Array.from(new Set(candidatesByType[type] || []))
+                    .filter(value => value && !usedValues.has(value)));
+                if (available.length === 0) continue;
+
+                for (const value of available) {
+                    for (const playerIndex of shuffle(unused)) {
+                        const player = players[playerIndex];
+                        let slots;
+                        if (type === 'fact') {
+                            // Стараемся не затирать факт, который тоже открывает
+                            // какую-нибудь комнату: сначала выбираем «свободный» слот.
+                            const useful = new Set(rooms.flatMap(item => roomUnlockFacts(item)));
+                            slots = (useful.has(player.fact1) && !useful.has(player.fact2))
+                                ? ['fact2', 'fact1']
+                                : ['fact1', 'fact2'];
+                        } else {
+                            slots = [type];
+                        }
+
+                        for (const slot of slots) {
+                            const before = player[slot];
+                            if (before === value) continue;
+                            setFieldValue(player, type, slot, value);
+                            const afterMatching = maximumCardinalityMatching(players, rooms);
+                            if (afterMatching.size > matching.size) {
+                                changed = true;
+                                break;
+                            }
+                            player[slot] = before;
+                        }
+                        if (changed) break;
+                    }
+                    if (changed) break;
+                }
+            }
+        }
+
+        if (!changed) {
+            throw new Error('Не удалось распределить хранителей между комнатами.');
+        }
+    }
+
+    const best = findBestKeeperMatching(players, rooms);
+    if (!best) throw new Error('Не удалось построить распределение хранителей.');
+
+    const assignments = {};
+    rooms.forEach(room => {
+        assignments[room.id] = players[best.assignment[room.id]].uid;
+    });
+    return assignments;
+}
+
+// Публичная обёртка для тестов и инструментов: подбирает хранителей и
+// возвращает карту { roomId: uid }.
+export function assignRoomKeepers(players, scenario) {
+    return ensureRoomKeepers(players, scenario);
 }
 
 function normalizeWeights(raw, count) {
@@ -492,7 +688,12 @@ function generatePlayers(entries, scenario, generation) {
     assignSharedSlots(players, ['luggage1', 'luggage2'], luggageCandidatePool(scenario));
     assignSharedSlots(players, ['fact1', 'fact2'], getScenarioPool(scenario, 'fact'));
 
-    ensureRoomOpeners(players, scenario);
+    let roomAssignments = {};
+    try {
+        roomAssignments = ensureRoomKeepers(players, scenario);
+    } catch (error) {
+        throw new Error(`Не удалось назначить хранителей комнат: ${error.message}`);
+    }
 
     const actionDeck = shuffle(ACTION_CARDS);
     const conditionDeck = shuffle(CONDITION_CARDS);
@@ -501,7 +702,7 @@ function generatePlayers(entries, scenario, generation) {
         player.conditionCardId = conditionDeck[index % conditionDeck.length].id;
     });
 
-    return players;
+    return { players, roomAssignments };
 }
 
 // ---------------------------------------------------------------------------
@@ -609,14 +810,7 @@ export function isRoomDiscovered(state, room) {
 }
 
 export function canPlayerOpenRoom(room, player) {
-    if (!room.unlock) return false;
-    const professions = room.unlock.professions || [];
-    const skills = room.unlock.skills || [];
-    const facts = roomUnlockFacts(room);
-    return professions.includes(player.profession) ||
-        skills.includes(player.skill) ||
-        facts.includes(player.fact1) ||
-        facts.includes(player.fact2);
+    return roomQualificationLevel(room, player) !== null;
 }
 
 function roomAbilityMatches(room, player) {
@@ -664,7 +858,16 @@ function describeRoomUnlock(room) {
 export function isRoomOpenAtEnd(state, room) {
     if (!isRoomDiscovered(state, room)) return false;
     if (!room.locked && !room.broken) return true;
-    return state.players.some(p => p.alive && canPlayerOpenRoom(room, p));
+    // После назначения право открыть комнату принадлежит только её хранителю.
+    // Назначение не пересчитывается после обменов и перемешиваний характеристик.
+    const keeperUid = state.roomAssignments && state.roomAssignments[room.id];
+    if (!keeperUid) return false;
+    const keeper = state.players.find(player => player.uid === keeperUid);
+    return !!(keeper && keeper.alive);
+}
+
+export function roomKeeperUid(state, room) {
+    return (state.roomAssignments && state.roomAssignments[room.id]) || null;
 }
 
 function roomGameStatus(state, room) {
@@ -746,6 +949,14 @@ export function startGame(state, members, settings = {}) {
         entries.length - 1
     );
 
+    const lockedOrBroken = gatedRooms(scenario);
+    if (lockedOrBroken.length > entries.length) {
+        return {
+            ok: false,
+            error: `В сценарии «${scenario.title}» ${lockedOrBroken.length} закрытых комнат(ы), а игроков ${entries.length}. Нужно не меньше игроков, чем закрытых комнат.`
+        };
+    }
+
     const voteMode = settings.voteMode === 'manual' ? 'manual' : 'auto';
     let plan;
     if (voteMode === 'manual') {
@@ -773,7 +984,14 @@ export function startGame(state, members, settings = {}) {
         generation
     };
     state.survivorsTarget = survivorsTarget;
-    state.players = generatePlayers(entries, scenario, generation);
+    let generated;
+    try {
+        generated = generatePlayers(entries, scenario, generation);
+    } catch (error) {
+        return { ok: false, error: error.message };
+    }
+    state.players = generated.players;
+    state.roomAssignments = generated.roomAssignments;
     state.round = 1;
     state.currentUid = null;
     state.currentVoterUid = null;
@@ -821,6 +1039,7 @@ export function startGame(state, members, settings = {}) {
     addLog(state, `=== Игра началась! Игроков: ${entries.length} ===`, 'title');
     addLog(state, `Должно выжить: ${survivorsTarget}.`, 'info');
     addLog(state, 'Профессии всех игроков открыты с начала игры.', 'info');
+    addLog(state, `🔑 Запертые и неисправные комнаты закреплены за хранителями (${Object.keys(state.roomAssignments).length}). Личность хранителя знает только он сам.`, 'info');
     addLog(state, `Голосования: ${planText}.`, 'info');
     addLog(state, 'Раунд 1: каждый игрок раскрывает одну характеристику на свой выбор.', 'info');
 
@@ -979,13 +1198,15 @@ function startVoteRound(state) {
         return;
     }
 
-    const planned = Math.max(1, parseInt(state.voteQuotas[state.round], 10) || 1);
+    const rawQuota = parseInt(state.voteQuotas[state.round], 10);
+    const planned = Number.isFinite(rawQuota) ? Math.max(0, rawQuota) : 1;
     state.voteQuotaTotal = Math.max(0, Math.min(planned, alive.length - state.survivorsTarget));
     state.voteElimsRemaining = state.voteQuotaTotal;
     state.voteStep = 1;
     state.lastVoteOutcome = '';
 
     if (state.voteQuotaTotal <= 0) {
+        state.phase = 'reveal';
         nextRound(state);
         return;
     }
@@ -1133,14 +1354,16 @@ function shiftAgesUniquely(players, delta) {
 
     order.forEach(player => {
         const current = Number(player.age);
-        const base = clamp(Number.isFinite(current) ? current + delta : 50 + delta, 10, 100);
+        // Возраст при изменении картой не может опуститься ниже 15 лет:
+        // например, 20 − 10 = 15, а не 10.
+        const base = clamp(Number.isFinite(current) ? current + delta : 50 + delta, MIN_AGE, MAX_AGE);
         let candidate = base;
         let offset = 1;
 
         // Сохраняем уникальность возрастов, даже если сдвиг создаёт коллизию.
         while (used.has(candidate) && offset <= 200) {
-            const up = clamp(base + offset, 10, 100);
-            const down = clamp(base - offset, 10, 100);
+            const up = clamp(base + offset, MIN_AGE, MAX_AGE);
+            const down = clamp(base - offset, MIN_AGE, MAX_AGE);
             if (!used.has(up)) {
                 candidate = up;
                 break;
@@ -1186,7 +1409,7 @@ function applyImmediateCondition(state, player) {
         shiftAgesUniquely(state.players, shift);
         addLog(
             state,
-            `🎴 «${card.name}»: ${player.name} изгнан(а), возраст всех игроков ${shift > 0 ? 'увеличился' : 'уменьшился'} на ${Math.abs(shift)} лет.`,
+            `🎴 «${card.name}»: ${player.name} изгнан(а), возраст всех игроков ${shift > 0 ? 'увеличился' : 'уменьшился'} на ${Math.abs(shift)} лет.${shift < 0 ? ` Возраст не может стать ниже ${MIN_AGE} лет.` : ''}`,
             'condition'
         );
     }
@@ -1206,12 +1429,21 @@ function applyImmediateCondition(state, player) {
     }
 }
 
-function markEliminated(state, uid) {
+function markEliminated(state, uid, options = {}) {
     const player = state.players.find(p => p.uid === uid);
     if (!player || !player.alive) return;
     player.alive = false;
     player.acted = true;
-    addLog(state, `❌ ${player.name} изгнан(а) из убежища.`, 'elimination');
+    if (options.hostExpelled) {
+        addLog(state, `👑 Хост досрочно изгнал(а) ${player.name} из убежища. Изгнание засчитано в ближайшее голосование.`, 'elimination');
+    } else {
+        addLog(state, `❌ ${player.name} изгнан(а) из убежища.`, 'elimination');
+    }
+    const scenario = getScenario(state.scenarioId);
+    const lostRoom = gatedRooms(scenario).find(room => state.roomAssignments && state.roomAssignments[room.id] === uid);
+    if (lostRoom) {
+        addLog(state, `🔑 Вместе с ${player.name} ушёл личный допуск в комнату «${lostRoom.name}». Она останется закрытой навсегда: замены хранителю нет.`, 'room');
+    }
     applyImmediateCondition(state, player);
 }
 
@@ -1258,9 +1490,98 @@ function afterVoteStep(state) {
     nextRound(state);
 }
 
+function resetActiveBallot(state) {
+    state.votes = {};
+    state.voteTally = null;
+    state.voteCandidates = null;
+    state.deciderCandidates = null;
+    state.isTiebreak = false;
+    state.currentVoterUid = null;
+    state.lastVoteOutcome = '';
+}
+
+// Хост может досрочно изгнать любого живого игрока в любой игровой фазе.
+// Такое изгнание заменяет одно из ближайших голосований, чтобы итоговое
+// число выживших не сломалось. Если голосование уже идёт, текущий бюллетень
+// перезапускается без изгнанного игрока и с уменьшенной квотой.
+export function hostExpel(state, targetUid) {
+    if (state.status !== 'playing' || state.phase === 'ended') {
+        return { ok: false, error: 'Сейчас нельзя изгонять игроков.' };
+    }
+    const target = state.players.find(player => player.uid === targetUid);
+    if (!target) return { ok: false, error: 'Игрок не найден.' };
+    if (!target.alive) return { ok: false, error: 'Этот игрок уже изгнан.' };
+
+    const aliveBefore = state.players.filter(player => player.alive).length;
+    if (aliveBefore <= state.survivorsTarget) {
+        return { ok: false, error: 'В бункере уже осталось нужное число выживших.' };
+    }
+
+    const votingPhase = ['vote', 'vote-result', 'decider'].includes(state.phase);
+    let consumedFromActiveVote = false;
+
+    if (votingPhase && state.voteElimsRemaining > 0) {
+        state.voteElimsRemaining -= 1;
+        state.voteQuotaTotal = Math.max(0, state.voteQuotaTotal - 1);
+        state.voteQuotas[state.round] = state.voteQuotaTotal;
+        consumedFromActiveVote = true;
+    } else {
+        const upcoming = state.voteRounds
+            .filter(round => round >= state.round)
+            .sort((a, b) => a - b)[0];
+        if (upcoming != null) {
+            const nextQuota = Math.max(0, (parseInt(state.voteQuotas[upcoming], 10) || 0) - 1);
+            state.voteQuotas[upcoming] = nextQuota;
+            if (nextQuota === 0) {
+                state.voteRounds = state.voteRounds.filter(round => round !== upcoming);
+            }
+        }
+    }
+
+    markEliminated(state, targetUid, { hostExpelled: true });
+
+    const aliveNow = state.players.filter(player => player.alive).length;
+    if (aliveNow <= state.survivorsTarget) {
+        endGame(state);
+        return { ok: true, state };
+    }
+
+    if (votingPhase) {
+        resetActiveBallot(state);
+        if (state.voteElimsRemaining > 0) {
+            state.voteStep = Math.max(1, state.voteQuotaTotal - state.voteElimsRemaining + 1);
+            addLog(state, `🗳️ Голосование раунда ${state.round} перезапускается: изгнанный хостом игрок не участвует, квота уменьшена.`, 'vote');
+            startVote(state, null);
+        } else {
+            if (Array.isArray(state.voteRounds)) {
+                state.voteRounds = state.voteRounds.filter(round => round !== state.round);
+            }
+            nextRound(state);
+        }
+        return { ok: true, state };
+    }
+
+    if (state.phase === 'reveal' && state.currentUid === targetUid) {
+        advanceAfterActor(state, targetUid);
+    }
+
+    return { ok: true, state };
+}
+
 // ---------------------------------------------------------------------------
 //  Карты действий
 // ---------------------------------------------------------------------------
+
+function isSwappableLuggage(value) {
+    return value != null && value !== '' && value !== '—' && value !== CUSTOM_MARKER;
+}
+
+export function getSwappableLuggageSlots(player) {
+    if (!player || !player.revealed) return [];
+    return ['luggage1', 'luggage2'].filter(key =>
+        !!player.revealed[key] && isSwappableLuggage(player[key])
+    );
+}
 
 export function useActionCard(state, uid, payload = {}) {
     if (state.phase !== 'reveal') return { ok: false, error: 'Карту можно использовать только в свой ход.' };
@@ -1289,6 +1610,31 @@ export function useActionCard(state, uid, payload = {}) {
         addLog(state, `🃏 ${owner.name} использует «${card.name}» и раскрывает у ${target.name} ${field.label}: ${displayValue(field, target)}.`, 'action');
     } else if (card.kind === 'swap') {
         if (!field) return { ok: false, error: 'Неизвестная характеристика карты.' };
+        if (field.key === 'luggage1' || field.key === 'luggage2') {
+            const ownerSlots = getSwappableLuggageSlots(owner);
+            if (!ownerSlots.includes(field.key)) {
+                return { ok: false, error: `У вас багаж «${field.label}» не раскрыт или пуст — обмен невозможен.` };
+            }
+            const targetSlots = getSwappableLuggageSlots(target);
+            if (targetSlots.length === 0) {
+                return { ok: false, error: 'У выбранного игрока нет раскрытого багажа для обмена.' };
+            }
+            // Номер багажа цели не важен: при раскрытом одноимённом слоте
+            // меняемся им, иначе — тем единственным, что раскрыт у цели.
+            const targetSlot = targetSlots.includes(field.key) ? field.key : targetSlots[0];
+            if (owner[field.key] === target[targetSlot]) {
+                return { ok: false, error: 'У вас одинаковые значения — обмен ничего не изменит.' };
+            }
+            const oldOwner = owner[field.key];
+            const oldTarget = target[targetSlot];
+            owner[field.key] = oldTarget;
+            target[targetSlot] = oldOwner;
+            target.revealed[targetSlot] = true;
+            const targetLabel = targetSlot === 'luggage1' ? 'Багаж 1' : 'Багаж 2';
+            addLog(state, `🃏 ${owner.name} использует «${card.name}»: меняет свой ${field.label.toLowerCase()} «${oldOwner}» на ${targetLabel.toLowerCase()} «${oldTarget}» игрока ${target.name}. Теперь у ${owner.name}: ${owner[field.key]}, у ${target.name}: ${target[targetSlot]}.`, 'action');
+            owner.actionCardUsed = true;
+            return { ok: true, state };
+        }
         if (!owner.revealed[field.key] || !target.revealed[field.key]) {
             return { ok: false, error: 'Обменять можно только уже открытую у обоих характеристику.' };
         }
@@ -1299,6 +1645,28 @@ export function useActionCard(state, uid, payload = {}) {
         owner[field.key] = target[field.key];
         target[field.key] = ownerValue;
         addLog(state, `🃏 ${owner.name} использует «${card.name}» и меняется с ${target.name} характеристикой ${field.label}. Теперь у ${owner.name}: ${displayValue(field, owner)}, у ${target.name}: ${displayValue(field, target)}.`, 'action');
+    } else if (card.kind === 'swap_luggage') {
+        const ownerSlots = getSwappableLuggageSlots(owner);
+        if (ownerSlots.length === 0) {
+            return { ok: false, error: 'У вас нет раскрытого багажа для обмена.' };
+        }
+        const targetSlots = getSwappableLuggageSlots(target);
+        if (targetSlots.length === 0) {
+            return { ok: false, error: 'У выбранного игрока нет раскрытого багажа для обмена.' };
+        }
+        const requestedSlot = String(payload.slot || payload.ownerSlot || '');
+        const ownerSlot = ownerSlots.includes(requestedSlot) ? requestedSlot : ownerSlots[0];
+        const targetSlot = targetSlots.includes(ownerSlot) ? ownerSlot : targetSlots[0];
+        if (owner[ownerSlot] === target[targetSlot]) {
+            return { ok: false, error: 'У вас одинаковые значения — обмен ничего не изменит.' };
+        }
+        const oldOwner = owner[ownerSlot];
+        const oldTarget = target[targetSlot];
+        owner[ownerSlot] = oldTarget;
+        target[targetSlot] = oldOwner;
+        const ownerLabel = ownerSlot === 'luggage1' ? 'Багаж 1' : 'Багаж 2';
+        const targetLabel = targetSlot === 'luggage1' ? 'Багаж 1' : 'Багаж 2';
+        addLog(state, `🃏 ${owner.name} использует «${card.name}»: ${ownerLabel.toLowerCase()} «${oldOwner}» меняется на ${targetLabel.toLowerCase()} «${oldTarget}» игрока ${target.name}. Теперь у ${owner.name}: ${owner[ownerSlot]}, у ${target.name}: ${target[targetSlot]}.`, 'action');
     } else if (card.kind === 'steal') {
         const slot = ['luggage1', 'luggage2'].find(key => {
             const value = target[key];
@@ -1349,7 +1717,6 @@ function getHealthEffects(value) {
     if (HEALTH_NEUTRAL.includes(value)) return {};
     if (HEALTH_SEVERE.includes(value)) return { medicine: -2, stability: -2 };
     if (HEALTH_MODERATE.includes(value)) return { medicine: -1, stability: -1 };
-    if (HEALTH_MILD.includes(value)) return { medicine: -1 };
     return {};
 }
 
@@ -1430,6 +1797,7 @@ export function computeFinalState(state) {
         luggageEntries: [],
         openedRoomIds: [],
         openedRoomNames: [],
+        roomOpeners: [],
         closedRoomNames: [],
         unknownRoomCount: 0,
         plannedYears: 0,
@@ -1496,6 +1864,17 @@ export function computeFinalState(state) {
             if (isRoomOpenAtEnd(state, room)) {
                 final.openedRoomIds.push(room.id);
                 final.openedRoomNames.push(room.name);
+                if (room.locked || room.broken) {
+                    const keeper = state.players.find(player => player.uid === roomKeeperUid(state, room));
+                    if (keeper) {
+                        final.roomOpeners.push({
+                            roomId: room.id,
+                            roomName: room.name,
+                            uid: keeper.uid,
+                            name: keeper.name
+                        });
+                    }
+                }
                 (room.inventory || []).forEach(item => {
                     const effects = inventoryItemEffects(item);
                     if (!effectsNotEmpty(effects)) return;
@@ -1524,7 +1903,7 @@ export function computeFinalState(state) {
         if (card.trigger === 'immediate') return;
 
         const applies = (card.trigger === 'entry' && player.alive) ||
-                        (card.trigger === 'elimination' && !player.alive);
+            (card.trigger === 'elimination' && !player.alive);
         player.conditionCardTriggered = applies;
         if (!applies) return;
 
@@ -1592,6 +1971,7 @@ function buildEndingData(state, final, result) {
         eliminated: state.players.filter(p => !p.alive).map(p => p.name),
         balance: result.balance,
         openedRoomNames: final.openedRoomNames,
+        roomOpeners: final.roomOpeners || [],
         openedRoomCount: final.openedRoomNames.length,
         totalRoomCount: scenario ? scenario.rooms.length : 0
     };
@@ -1636,6 +2016,9 @@ function buildRoomInfo(state, scenario) {
         const status = endMode
             ? (isRoomOpenAtEnd(state, room) ? 'open' : 'closed')
             : roomGameStatus(state, room);
+        const keeper = (room.locked || room.broken)
+            ? state.players.find(player => player.uid === roomKeeperUid(state, room))
+            : null;
         return {
             id: room.id,
             name: room.name,
@@ -1645,9 +2028,10 @@ function buildRoomInfo(state, scenario) {
             broken: !!room.broken,
             status,
             unlockText: describeRoomUnlock(room),
-            hasOpenerEver: state.players.some(p => canPlayerOpenRoom(room, p)),
-            hasOpenerAlive: state.players.some(p => p.alive && canPlayerOpenRoom(room, p)),
-            openAtEnd: endMode ? isRoomOpenAtEnd(state, room) : false
+            hasOpenerEver: !!keeper,
+            hasOpenerAlive: !!(keeper && keeper.alive),
+            openAtEnd: endMode ? isRoomOpenAtEnd(state, room) : false,
+            openAtEndKeeper: endMode && keeper && keeper.alive ? keeper.name : ''
         };
     });
 
@@ -1739,20 +2123,15 @@ function playerRoomAbilities(state, player) {
 
     const scenario = getScenario(state.scenarioId);
     if (!scenario) return [];
-
-    return scenario.rooms
-        .filter(room => (room.locked || room.broken) && isRoomDiscovered(state, room))
-        .map(room => {
-            const matches = roomAbilityMatches(room, player);
-            if (matches.length === 0) return null;
-            return {
-                roomId: room.id,
-                roomName: room.name,
-                action: room.broken ? 'починить' : 'открыть',
-                matches
-            };
-        })
-        .filter(Boolean);
+    const assignedRoom = gatedRooms(scenario).find(room => roomKeeperUid(state, room) === player.uid);
+    if (!assignedRoom) return [];
+    return [{
+        roomId: assignedRoom.id,
+        roomName: assignedRoom.name,
+        action: assignedRoom.broken ? 'починить' : 'открыть',
+        matches: roomAbilityMatches(assignedRoom, player),
+        assigned: true
+    }];
 }
 
 export function buildHand(state, uid) {
@@ -1836,6 +2215,11 @@ export function applyCommand(hostState, command, options = {}) {
     if (type === 'skip') {
         if (!isHost) return fail('Пропустить ход может только хост.');
         return skipCurrentActor(state);
+    }
+
+    if (type === 'expel') {
+        if (!isHost) return fail('Досрочно изгнать игрока может только хост.');
+        return hostExpel(state, String(payload.targetUid || ''));
     }
 
     if (type === 'continue') {
