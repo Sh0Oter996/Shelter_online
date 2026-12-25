@@ -1274,3 +1274,4 @@ async function handlePanelClick(event, app) {
         openModal('restartModal');
     }
 }
+//

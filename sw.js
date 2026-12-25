@@ -7,7 +7,7 @@
 //  При изменении файлов игры поднимайте VERSION.
 // ============================================================================
 
-const VERSION = 'shelter-v8';
+const VERSION = 'shelter-v9';
 const CACHE_NAME = `shelter-shell-${VERSION}`;
 
 const PRECACHE = [

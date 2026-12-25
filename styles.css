@@ -951,6 +951,7 @@ body[data-screen="lobbyScreen"] .app-header { display: none; }
 .own-card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .own-card-head h2 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .avatar {
+    --avatar-hue: 210;
     width: 38px;
     height: 38px;
     border-radius: 50%;
@@ -2024,7 +2025,7 @@ select {
 
 /* Карточка игрока и карточки характеристик */
 .own-card { border-color: #2a373c; }
-.own-card-head h2 { font-family: var(--font-body, var(--font)); font-size: 18px; font-weight: 600; letter-spacing: 0; }
+.own-card-head h2 { font-family: var(--font); font-size: 18px; font-weight: 600; letter-spacing: 0; }
 .own-card-head h2 .player-tag { font-family: var(--font-display); letter-spacing: 0.025em; }
 .avatar {
     background: hsl(var(--avatar-hue, 210) 18% 29%);

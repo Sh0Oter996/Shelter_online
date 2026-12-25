@@ -500,3 +500,4 @@ export function renderLobby(app) {
         $('lobbyHint').textContent = '';
     }
 }
+//

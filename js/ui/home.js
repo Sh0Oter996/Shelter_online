@@ -177,3 +177,4 @@ export function fillLobbyScenarioSelect() {
 export function getLobbyScenarioHint() {
     return $('lobbyScenarioHint');
 }
+//

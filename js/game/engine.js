@@ -2238,3 +2238,4 @@ export function applyCommand(hostState, command, options = {}) {
 
     return fail('Неизвестная команда.');
 }
+//

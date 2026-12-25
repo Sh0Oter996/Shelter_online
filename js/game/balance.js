@@ -266,3 +266,4 @@ export function evaluateEnding(final) {
     if (!scenario) return { type: 'neutral', title: 'Финал', text: '', critical: [], forcedByCritical: false, balance: null };
     return computeIntegratedBalance(scenario, final);
 }
+//

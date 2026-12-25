@@ -104,3 +104,4 @@ export function getCatastrophicTraits(scenario) {
     });
     return result;
 }
+//

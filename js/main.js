@@ -755,3 +755,4 @@ document.addEventListener('visibilitychange', () => {
 
 // Полезно для отладки в консоли.
 window.__shelter = { app, FIREBASE_VERSION, toArray };
+//
