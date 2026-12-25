@@ -4,10 +4,12 @@ import {
     POOLS,
     AGE_CATEGORIES,
     HEALTH_CATEGORIES,
+    PHOBIA_CATEGORIES,
     DEFAULT_GENERATION
 } from '../config.js';
 import { computeVotePlan, parseManualVotePlan } from '../game/engine.js';
 import { $, toast, escapeHtml, isOnline, copyText, shareLink } from './dom.js';
+import { icon } from './icons.js';
 
 let handlers = null;
 let eventsBound = false;
@@ -189,6 +191,7 @@ export function resetLobbyForm() {
 function setDefaultWeights() {
     renderWeightInputs('lobbyAgeWeights', AGE_CATEGORIES, DEFAULT_GENERATION.ageWeights, 'age');
     renderWeightInputs('lobbyHealthWeights', HEALTH_CATEGORIES, DEFAULT_GENERATION.healthWeights, 'health');
+    renderWeightInputs('lobbyPhobiaWeights', PHOBIA_CATEGORIES, DEFAULT_GENERATION.phobiaWeights, 'phobia');
     renderWeightInputs(
         'lobbyOrientationWeights',
         POOLS.orientation.map(value => ({ label: value })),
@@ -378,6 +381,7 @@ function collectStartSettings() {
     const generation = {
         ageWeights: readWeights('lobbyAgeWeights'),
         healthWeights: readWeights('lobbyHealthWeights'),
+        phobiaWeights: readWeights('lobbyPhobiaWeights'),
         orientationWeights: readWeights('lobbyOrientationWeights')
     };
 
@@ -426,7 +430,7 @@ export function renderLobby(app) {
         if (member.uid === app.uid) badges.push('<span class="badge me">вы</span>');
         if (!online && member.uid !== app.uid) badges.push('<span class="badge dead-badge">офлайн</span>');
         const kick = isHost && member.uid !== app.uid
-            ? `<button type="button" class="kick-btn" data-kick="${escapeHtml(member.uid)}" title="Удалить игрока из комнаты">✕</button>`
+            ? `<button type="button" class="kick-btn" data-kick="${escapeHtml(member.uid)}" title="Удалить игрока из комнаты">${icon('x')}</button>`
             : '';
         return `<div class="player-row ${online ? 'online' : 'offline'}">
             <span class="player-order">${index + 1}</span>
@@ -442,7 +446,7 @@ export function renderLobby(app) {
 
     const modeNote = $('lobbyModeNote');
     if (app.mode === 'local') {
-        modeNote.innerHTML = '⚠️ <b>Локальный режим.</b> Он работает только между вкладками одного браузера. Для игры с разных устройств подключите Firebase (см. README.md).';
+        modeNote.innerHTML = `${icon('alert')} <b>Локальный режим.</b> Он работает только между вкладками одного браузера. Для игры с разных устройств подключите Firebase (см. README.md).`;
         modeNote.hidden = false;
     } else {
         modeNote.textContent = 'Ссылка-приглашение открывает эту комнату у любого игрока. Достаточно 4 участников.';

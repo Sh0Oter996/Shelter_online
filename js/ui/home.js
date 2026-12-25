@@ -13,7 +13,7 @@ function fillScenarioSelect(select, includeRandom = true) {
     if (includeRandom) {
         const option = document.createElement('option');
         option.value = 'random';
-        option.textContent = '🎲 Случайный сценарий';
+        option.textContent = 'Случайный сценарий';
         select.appendChild(option);
     }
     SCENARIOS.forEach(scenario => {

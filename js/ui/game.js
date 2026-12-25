@@ -7,6 +7,7 @@ import {
     $, escapeHtml, openModal, closeModal, toast, copyText, shareLink,
     phaseLabel, isOnline, isStale
 } from './dom.js';
+import { icon, stripLeadingEmoji, actionIconName } from './icons.js';
 import { signed, toArray } from '../utils.js';
 
 let appRef = null;
@@ -24,6 +25,7 @@ let scrollSyncLock = 0;
 let scrollSyncTimer = null;
 
 const htmlCache = new WeakMap();
+let lastRevealed = new Map();
 
 // ---------------------------------------------------------------------------
 //  Инициализация обработчиков
@@ -239,6 +241,7 @@ export function resetGameView() {
     lastActionKey = '';
     lastPhase = '';
     lastLogSeenId = null;
+    lastRevealed = new Map();
     scrollSyncLock = 0;
     if (scrollSyncTimer) {
         clearTimeout(scrollSyncTimer);
@@ -300,7 +303,7 @@ export function renderGame(app) {
     $('gameCode').textContent = app.code;
     if ($('menuCode')) $('menuCode').textContent = app.code;
     if ($('menuMode')) {
-        $('menuMode').textContent = app.mode === 'local' ? '· 🧪 локальный режим' : '· ☁️ онлайн';
+        $('menuMode').textContent = app.mode === 'local' ? '· локальный режим' : '· онлайн';
     }
     $('gameRound').textContent = app.state && app.state.status === 'playing'
         ? `Раунд ${app.state.round}`
@@ -412,9 +415,9 @@ function renderGameNotifications(app) {
     box.hidden = false;
     box.innerHTML = entries.map(entry => {
         const isRoom = entry.type === 'room';
-        const text = String(entry.text || '').replace(/^[🔍🎴]\s*/u, '');
+        const text = stripLeadingEmoji(entry.text);
         return `<div class="game-notification ${isRoom ? 'notification-room' : 'notification-condition'}">
-            <span class="notification-icon">${isRoom ? '🔍' : '🎴'}</span>
+            <span class="notification-icon">${icon(isRoom ? 'search' : 'ticket')}</span>
             <span class="notification-text">${escapeHtml(text)}</span>
         </div>`;
     }).join('');
@@ -424,9 +427,9 @@ function resourceChips(resources, stability) {
     const parts = Object.keys(RESOURCE_META).map(key => {
         const meta = RESOURCE_META[key];
         const value = Number((resources || {})[key]) || 0;
-        return `<span class="resource-chip ${value <= 1 ? 'low' : ''}">${meta.icon} ${meta.label}: <b>${value}</b></span>`;
+        return `<span class="resource-chip ${value <= 1 ? 'low' : ''}">${icon(meta.icon)}<span>${meta.label}:</span> <b>${value}</b></span>`;
     });
-    parts.push(`<span class="resource-chip ${Number(stability) < 0 ? 'low' : ''}">🧠 Стабильность: <b>${signed(Number(stability) || 0)}</b></span>`);
+    parts.push(`<span class="resource-chip ${Number(stability) < 0 ? 'low' : ''}">${icon('stability')}<span>Стабильность:</span> <b>${signed(Number(stability) || 0)}</b></span>`);
     return parts.join('');
 }
 
@@ -474,8 +477,8 @@ function statusStrip(app) {
     const state = app.state;
     const players = toArray(state.players);
     return `<div class="status-strip">
-        <span class="status-pill">🟢 Живых: <b>${Number(state.aliveCount) || 0}</b> из ${players.length}</span>
-        <span class="status-pill">🎯 Выжить: <b>${Number(state.survivorsTarget) || 0}</b></span>
+        <span class="status-pill">${icon('users')} Живых: <b>${Number(state.aliveCount) || 0}</b> из ${players.length}</span>
+        <span class="status-pill">${icon('target')} Выжить: <b>${Number(state.survivorsTarget) || 0}</b></span>
     </div>`;
 }
 
@@ -567,7 +570,7 @@ function storyPanel(app) {
         <p class="story-desc">${escapeHtml(scenario.apocalypse)}</p>
         <p>${escapeHtml(scenario.bunkerDesc)}</p>
         <p class="story-meta">${escapeHtml(scenario.bunkerSize)}</p>
-        ${scenario.plannedStay ? `<p class="planned-stay">🕰️ Планируемое время в бункере: <b>${escapeHtml(scenario.plannedStay)}</b></p>` : ''}
+        ${scenario.plannedStay ? `<p class="planned-stay">${icon('clock')} Планируемое время в бункере: <b>${escapeHtml(scenario.plannedStay)}</b></p>` : ''}
         <p><b>Стартовые параметры бункера:</b></p>
         <div class="resources-bar">${resourceChips(state.baseResources, state.baseStability)}</div>
         <p class="hint">Все игроки изучают историю. Полное описание комнат — во вкладке «Бункер».</p>
@@ -583,7 +586,7 @@ function storyPanel(app) {
 
 function displayValue(field, values) {
     const raw = values ? values[field.key] : undefined;
-    if (raw === CUSTOM_MARKER) return '✏️ Придумай сам';
+    if (raw === CUSTOM_MARKER) return 'Придумай сам';
     if (raw == null || raw === '') return '—';
     if (field.key === 'age') return `${raw} лет`;
     return String(raw);
@@ -631,6 +634,14 @@ function ownCardPanel(app, compact = false) {
     const myTurn = !!hand.isMyTurn;
     const alive = !!player.alive;
     const isHost = app.meta.hostUid === app.uid;
+    const revealedNow = new Set(REVEALABLE_FIELDS
+        .filter(field => !!player.revealed[field.key])
+        .map(field => field.key));
+    const revealedBefore = lastRevealed.get(player.uid);
+    const justRevealed = new Set(revealedBefore
+        ? [...revealedNow].filter(key => !revealedBefore.has(key))
+        : []);
+    lastRevealed.set(player.uid, revealedNow);
 
     const profession = player.profession === CUSTOM_MARKER
         ? displayValue({ key: 'profession' }, player)
@@ -645,13 +656,19 @@ function ownCardPanel(app, compact = false) {
         if (canReveal) {
             return `<button type="button" class="trait trait-field-${field.key} trait-button ${player[field.key] === CUSTOM_MARKER ? 'custom' : ''}"
                 data-action="reveal" data-key="${field.key}">
-                <span class="label">${escapeHtml(field.label)} · раскрыть</span>
+                <span class="trait-head">
+                    <span class="label">${escapeHtml(field.label)}</span>
+                    <span class="trait-state">${icon('unlock')}<span class="trait-state-text">Раскрыть</span></span>
+                </span>
                 <span class="value${valueClass(value)}">${escapeHtml(value)}</span>
             </button>`;
         }
 
-        return `<div class="trait trait-field-${field.key} ${revealed ? 'revealed' : 'unrevealed'}">
-            <span class="label">${escapeHtml(field.label)}${revealed ? '' : ' · скрыто от других'}</span>
+        return `<div class="trait trait-field-${field.key} ${revealed ? 'revealed' : 'unrevealed'} ${revealed && justRevealed.has(field.key) ? 'just-revealed' : ''}">
+            <span class="trait-head">
+                <span class="label">${escapeHtml(field.label)}</span>
+                <span class="trait-state">${icon(revealed ? 'circleCheck' : 'lock')}<span class="trait-state-text">${revealed ? 'Открыта' : 'Скрыта'}</span></span>
+            </span>
             <span class="value${valueClass(value)}">${escapeHtml(value)}</span>
         </div>`;
     }).join('');
@@ -660,11 +677,11 @@ function ownCardPanel(app, compact = false) {
     let actionBlock = '';
     if (actionCard) {
         actionBlock = `<div class="secret-card action-card">
-            <div class="secret-card-title">🃏 Секретная карта действия</div>
-            <div class="secret-card-name">${escapeHtml(actionCard.icon || '')} ${escapeHtml(actionCard.name)}</div>
+            <div class="secret-card-title">${icon(actionIconName(actionCard))} Секретная карта действия</div>
+            <div class="secret-card-name">${escapeHtml(actionCard.name)}</div>
             <div class="secret-card-desc">${escapeHtml(actionCard.desc)}</div>
             ${player.actionCardUsed
-            ? '<div class="secret-card-state used">Карта использована</div>'
+            ? `<div class="secret-card-state used">${icon('check')} Карта использована</div>`
             : (myTurn && alive
                 ? `<button type="button" class="card-btn" data-action="open-action">Активировать карту</button>`
                 : '<div class="secret-card-state">Можно активировать только в свой ход.</div>')}
@@ -680,27 +697,27 @@ function ownCardPanel(app, compact = false) {
                 ? 'Сработает сразу после вашего изгнания.'
                 : 'Сработает в финале, если вас изгонят.';
         conditionBlock = `<div class="secret-card condition-card">
-            <div class="secret-card-title">🎴 Секретное условие</div>
+            <div class="secret-card-title">${icon('ticket')} Секретное условие</div>
             <div class="secret-card-name">${escapeHtml(conditionCard.name)}</div>
             <div class="secret-card-desc">${escapeHtml(conditionCard.desc)}</div>
-            <div class="secret-card-state">⏳ ${hint}</div>
+            <div class="secret-card-state">${icon('clock')} ${hint}</div>
         </div>`;
     }
 
     const bonus = player.bonusLuggage && toArray(player.bonusLuggage).length
-        ? `<div class="bonus-luggage">🎒 Бонусный багаж: <b>${toArray(player.bonusLuggage).map(escapeHtml).join(', ')}</b></div>`
+        ? `<div class="bonus-luggage">${icon('bag')} Бонусный багаж: <b>${toArray(player.bonusLuggage).map(escapeHtml).join(', ')}</b></div>`
         : '';
 
     const abilities = toArray(hand.roomAbilities);
     const abilityBlock = abilities.length
         ? `<div class="room-ability-note">
-            <div class="room-ability-title">🔑 Ваша зона ответственности</div>
+            <div class="room-ability-title">${icon('key')} Ваша зона ответственности</div>
             <p>Вы — единственный хранитель этой комнаты. Если доживёте до финала, она откроется; никто другой открыть её не сможет:</p>
             <ul>${abilities.map(ability => {
             const matches = toArray(ability.matches)
                 .map(match => `${escapeHtml(match.label)} «${escapeHtml(match.value)}»`)
                 .join(', ');
-            return `<li>${ability.action === 'починить' ? '🔧 починить' : '🔓 открыть'} «${escapeHtml(ability.roomName)}»${matches ? ` — ${matches}` : ' — личный допуск'}</li>`;
+            return `<li>${ability.action === 'починить' ? `${icon('wrench')} починить` : `${icon('unlock')} открыть`} «${escapeHtml(ability.roomName)}»${matches ? ` — ${matches}` : ' — личный допуск'}</li>`;
         }).join('')}</ul>
             <p class="hint">Личность хранителя видите только вы. Если вас изгонят, комната останется закрытой навсегда.</p>
            </div>`
@@ -721,12 +738,12 @@ function ownCardPanel(app, compact = false) {
             <span class="badge ${alive ? 'alive-badge' : 'dead-badge'}">${alive ? 'в игре' : 'изгнан(а)'}</span>
         </div>
         <div class="base-traits">
-            <div class="trait trait-field-profession revealed"><span class="label">Профессия</span><span class="value${valueClass(profession)}">${escapeHtml(profession)}</span></div>
-            <div class="trait trait-field-sex revealed"><span class="label">Пол</span><span class="value${valueClass(sex)}">${escapeHtml(sex)}</span></div>
+            <div class="trait trait-base trait-field-profession revealed"><span class="label">Профессия</span><span class="value${valueClass(profession)}">${escapeHtml(profession)}</span></div>
+            <div class="trait trait-base trait-field-sex revealed"><span class="label">Пол</span><span class="value${valueClass(sex)}">${escapeHtml(sex)}</span></div>
         </div>
         ${statusHint}
         ${myTurn ? traitsBlock + secretBlocks : secretBlocks + traitsBlock}
-        ${isHost ? `<p class="host-note">👑 Вы хост: только вы можете начинать раунды, продолжать после голосований, досрочно изгонять игроков через меню ⋯ и перезапускать игру. Держите вкладку открытой.</p>` : ''}
+        ${isHost ? `<p class="host-note">${icon('crown')} Вы хост: только вы можете начинать раунды, продолжать после голосований, досрочно изгонять игроков через меню игры и перезапускать игру. Держите вкладку открытой.</p>` : ''}
     </div>`;
 }
 
@@ -742,7 +759,7 @@ function revealStatusPanel(app) {
 
     if (hand && hand.isMyTurn) {
         return `<div class="card turn-card my-turn">
-            <div class="turn-icon">🎯</div>
+            <div class="turn-icon">${icon('target')}</div>
             <div>
                 <h2>Ваш ход</h2>
                 <p>Раскройте одну характеристику в своей карточке. Выбор нельзя отменить. Можно сначала использовать карту действия.</p>
@@ -776,7 +793,7 @@ function revealStatusPanel(app) {
 }
 
 function hostNote() {
-    return `<p class="host-note">👑 Вы хост: держите вкладку открытой. Ход перейдёт дальше автоматически.</p>`;
+    return `<p class="host-note">${icon('crown')} Вы хост: держите вкладку открытой. Ход перейдёт дальше автоматически.</p>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -875,7 +892,7 @@ function deciderPanel(app) {
     ).join('');
 
     return `<div class="card decider-panel">
-        <h2>🗳️ Решающий голос выбывших</h2>
+        <h2>${icon('users')} Решающий голос выбывших</h2>
         <p>Голоса разделились. Все выбывшие игроки совещаются и отдают <b>один общий голос</b>.</p>
         <p><b>Выбывшие:</b> ${eliminated.map(p => `<span class="player-tag">${escapeHtml(p.name)}</span>`).join(', ') || 'никого'}</p>
         <p><b>Кандидаты:</b> ${candidates.map(p => `<span class="player-tag">${escapeHtml(p.name)}</span>`).join(', ')}</p>
@@ -903,7 +920,7 @@ function renderPlayersContent(app) {
         if (player.uid === app.uid && app.hand && app.hand.player) {
             const bonus = toArray(app.hand.player.bonusLuggage);
             if (bonus.length) {
-                lines.push(`<div>🎒 Бонусный багаж: <b>${bonus.map(escapeHtml).join(', ')}</b></div>`);
+                lines.push(`<div>${icon('bag')} Бонусный багаж: <b>${bonus.map(escapeHtml).join(', ')}</b></div>`);
             }
         }
 
@@ -943,7 +960,7 @@ function renderLog(app) {
     if (!box) return;
 
     const html = log.map(entry =>
-        `<div class="log-entry log-${escapeHtml(entry.type || 'info')}">${escapeHtml(entry.text || '')}</div>`
+        `<div class="log-entry log-${escapeHtml(entry.type || 'info')}">${escapeHtml(stripLeadingEmoji(entry.text))}</div>`
     ).join('') || '<i>Журнал пуст.</i>';
 
     const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 48;
@@ -987,25 +1004,24 @@ function renderStoryContent(app) {
         let note = '';
         if (status === 'open') {
             note = room.locked || room.broken
-                ? `<div class="room-note ok">🔓 Открыта личным хранителем${room.openAtEndKeeper ? `: <b>${escapeHtml(room.openAtEndKeeper)}</b>` : ''}. Содержимое учитывается в финале.</div>`
+                ? `<div class="room-note ok">${icon('unlock')} Открыта личным хранителем${room.openAtEndKeeper ? `: <b>${escapeHtml(room.openAtEndKeeper)}</b>` : ''}. Содержимое учитывается в финале.</div>`
                 : '<div class="room-note ok">Доступна. Содержимое учитывается в финале.</div>';
         } else if (!room.hasOpenerEver) {
-            note = '<div class="room-warning">⚠️ У этой комнаты нет назначенного хранителя — она не откроется.</div>';
+            note = `<div class="room-warning">${icon('alert')} У этой комнаты нет назначенного хранителя — она не откроется.</div>`;
         } else if (!room.hasOpenerAlive) {
-            note = '<div class="room-warning">⚠️ Хранитель этой комнаты изгнан — она останется закрытой навсегда. Другого открывающего нет.</div>';
+            note = `<div class="room-warning">${icon('alert')} Хранитель этой комнаты изгнан — она останется закрытой навсегда. Другого открывающего нет.</div>`;
         } else if (state.phase === 'ended') {
             note = room.openAtEnd
-                ? `<div class="room-note ok">Открыта: её хранитель${room.openAtEndKeeper ? ` <b>${escapeHtml(room.openAtEndKeeper)}</b>` : ''} прошёл в бункер.</div>`
-                : '<div class="room-note bad">Закрыта: её хранитель не прошёл в бункер.</div>';
+                ? `<div class="room-note ok">${icon('unlock')} Открыта: её хранитель${room.openAtEndKeeper ? ` <b>${escapeHtml(room.openAtEndKeeper)}</b>` : ''} прошёл в бункер.</div>`
+                : `<div class="room-note bad">${icon('lock')} Закрыта: её хранитель не прошёл в бункер.</div>`;
         } else {
-            note = '<div class="room-note">🔑 У комнаты есть личный хранитель. Она откроется в финале, только если он выживет. Личность хранителя скрыта; другие специалисты открыть её не смогут.</div>';
+            note = `<div class="room-note">${icon('key')} У комнаты есть личный хранитель. Она откроется в финале, только если он выживет. Личность хранителя скрыта; другие специалисты открыть её не смогут.</div>`;
         }
 
         return `<div class="room-card ${escapeHtml(status)}">
             <div class="room-head"><b>${escapeHtml(room.name)}</b><span class="room-status">${labels[status] || ''}</span></div>
             <div class="room-desc">${escapeHtml(room.desc)}</div>
             <div class="room-loot"><b>Содержимое:</b><br>${inventory || 'ничего полезного'}</div>
-            ${room.locked || room.broken ? `<div class="room-lock">🔒 ${escapeHtml(room.unlockText)}</div>` : ''}
             ${note}
         </div>`;
     }).join('');
@@ -1013,8 +1029,8 @@ function renderStoryContent(app) {
     setPaneHtml($('storyRooms'),
         `<div class="rooms-grid">${cards}</div>` +
         (Number(state.hiddenRoomCount) > 0
-            ? `<p class="room-hint">🚪 За закрытыми дверями осталось неизвестных помещений: <b>${state.hiddenRoomCount}</b>.</p>`
-            : `<p class="room-hint">Все помещения бункера известны.</p>`));
+            ? `<p class="room-hint">${icon('rooms')} За закрытыми дверями осталось неизвестных помещений: <b>${state.hiddenRoomCount}</b>.</p>`
+            : `<p class="room-hint">${icon('check')} Все помещения бункера известны.</p>`));
 }
 
 // ---------------------------------------------------------------------------
@@ -1039,7 +1055,7 @@ export function openActionModal(app) {
         return;
     }
 
-    $('actionModalTitle').textContent = `${card.icon || '🃏'} ${card.name}`;
+    $('actionModalTitle').innerHTML = `${icon(actionIconName(card))} ${escapeHtml(card.name)}`;
     $('actionModalDesc').textContent = card.desc;
 
     const targetOptions = targets.map(target =>

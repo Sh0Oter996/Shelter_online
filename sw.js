@@ -7,7 +7,7 @@
 //  При изменении файлов игры поднимайте VERSION.
 // ============================================================================
 
-const VERSION = 'shelter-v7';
+const VERSION = 'shelter-v8';
 const CACHE_NAME = `shelter-shell-${VERSION}`;
 
 const PRECACHE = [
@@ -36,6 +36,7 @@ const PRECACHE = [
     './js/net/host-controller.js',
     './js/net/room-service.js',
     './js/ui/dom.js',
+    './js/ui/icons.js',
     './js/ui/home.js',
     './js/ui/lobby.js',
     './js/ui/game.js',

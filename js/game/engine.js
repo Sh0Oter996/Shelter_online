@@ -14,6 +14,7 @@ import {
     REVEALABLE_FIELDS,
     AGE_CATEGORIES,
     HEALTH_CATEGORIES,
+    PHOBIA_CATEGORIES,
     DEFAULT_GENERATION,
     RESOURCE_META,
     HEALTH_GOOD,
@@ -21,6 +22,7 @@ import {
     HEALTH_SEVERE,
     HEALTH_NEUTRAL,
     HOBBY_EFFECTS,
+    PHOBIA_MODERATE,
     PHOBIA_SEVERE,
     CHARACTER_POSITIVE,
     CHARACTER_NEGATIVE,
@@ -489,6 +491,10 @@ export function normalizeGeneration(raw) {
             source.healthWeights || DEFAULT_GENERATION.healthWeights,
             HEALTH_CATEGORIES.length
         ),
+        phobiaWeights: normalizeWeights(
+            source.phobiaWeights || DEFAULT_GENERATION.phobiaWeights,
+            PHOBIA_CATEGORIES.length
+        ),
         orientationWeights: normalizeWeights(
             source.orientationWeights || DEFAULT_GENERATION.orientationWeights,
             POOLS.orientation.length
@@ -544,27 +550,35 @@ function generateUniqueAges(count, weights) {
     return ages;
 }
 
-function generateUniqueHealth(count, weights) {
-    const categories = HEALTH_CATEGORIES.map((category, index) => ({
+function generateUniqueByCategory(count, weights, sourceCategories, fallback) {
+    const categories = sourceCategories.map((category, index) => ({
         index,
         remaining: category.values.slice()
     }));
-    const health = [];
+    const result = [];
 
     for (let n = 0; n < count; n++) {
         const available = categories.filter(category => category.remaining.length > 0);
         if (available.length === 0) {
-            health.push('Идеальное здоровье');
+            result.push(fallback);
             continue;
         }
 
         const category = categories[weightedIndex(weights, available.map(item => item.index))];
         const value = randomItem(category.remaining);
         category.remaining = category.remaining.filter(item => item !== value);
-        health.push(value);
+        result.push(value);
     }
 
-    return health;
+    return result;
+}
+
+function generateUniqueHealth(count, weights) {
+    return generateUniqueByCategory(count, weights, HEALTH_CATEGORIES, 'Идеальное здоровье');
+}
+
+function generateUniquePhobias(count, weights) {
+    return generateUniqueByCategory(count, weights, PHOBIA_CATEGORIES, 'Нет фобий');
 }
 
 function generateOrientations(count, weights) {
@@ -671,18 +685,19 @@ function generatePlayers(entries, scenario, generation) {
 
     const ages = generateUniqueAges(players.length, generation.ageWeights);
     const health = generateUniqueHealth(players.length, generation.healthWeights);
+    const phobias = generateUniquePhobias(players.length, generation.phobiaWeights);
     const orientations = generateOrientations(players.length, generation.orientationWeights);
 
     players.forEach((player, index) => {
         player.age = ages[index];
         player.health = health[index];
+        player.phobia = phobias[index];
         player.orientation = orientations[index];
         player.sex = randomItem(POOLS.sex);
     });
 
     assignUniqueField(players, 'profession', getScenarioPool(scenario, 'profession'));
     assignUniqueField(players, 'hobby', POOLS.hobby);
-    assignUniqueField(players, 'phobia', POOLS.phobia);
     assignUniqueField(players, 'skill', getScenarioPool(scenario, 'skill'));
     assignUniqueField(players, 'character', POOLS.character);
     assignSharedSlots(players, ['luggage1', 'luggage2'], luggageCandidatePool(scenario));
@@ -834,27 +849,6 @@ function roomAbilityMatches(room, player) {
     return matches;
 }
 
-function describeRoomUnlock(room) {
-    if (!room || !room.unlock) return 'нужен особый доступ';
-
-    const unlock = room.unlock;
-    const parts = [];
-
-    if ((unlock.professions || []).length > 0) {
-        parts.push(`профессии: ${unlock.professions.map(value => `«${value}»`).join(', ')}`);
-    }
-    if ((unlock.skills || []).length > 0) {
-        parts.push(`навыки: ${unlock.skills.map(value => `«${value}»`).join(', ')}`);
-    }
-    const facts = roomUnlockFacts(room);
-    if (facts.length > 0) {
-        parts.push(`факты: ${facts.map(value => `«${value}»`).join(', ')}`);
-    }
-
-    if (parts.length > 0) return `подойдут ${parts.join('; ')}`;
-    return unlock.text || 'нужен особый доступ';
-}
-
 export function isRoomOpenAtEnd(state, room) {
     if (!isRoomDiscovered(state, room)) return false;
     if (!room.locked && !room.broken) return true;
@@ -887,7 +881,7 @@ function checkRoomEvents(state) {
         state.discoveredRoomIds.push(room.id);
         let notification = `🔍 Новое помещение: «${room.name}». ${room.desc}`;
         if (room.locked || room.broken) {
-            notification += ` Дверь ${room.broken ? 'неисправна' : 'заперта'}: ${describeRoomUnlock(room)}.`;
+            notification += ` Дверь ${room.broken ? 'неисправна' : 'заперта'}, но у комнаты есть личный хранитель.`;
         }
         addLog(state, notification, 'room');
     });
@@ -1720,9 +1714,10 @@ function getHealthEffects(value) {
     return {};
 }
 
-function getPhobiaEffects(value) {
+export function getPhobiaEffects(value) {
     if (value === 'Нет фобий') return { stability: 1 };
-    if (PHOBIA_SEVERE.includes(value)) return { stability: -1 };
+    if (PHOBIA_SEVERE.includes(value)) return { stability: -2 };
+    if (PHOBIA_MODERATE.includes(value)) return { stability: -1 };
     return {};
 }
 
@@ -1832,7 +1827,13 @@ export function computeFinalState(state) {
         uid: player.uid,
         name: player.name,
         profession: player.profession,
+        health: player.health,
+        phobia: player.phobia,
+        hobby: player.hobby,
         skill: player.skill,
+        character: player.character,
+        luggage1: player.luggage1,
+        luggage2: player.luggage2,
         fact1: player.fact1,
         fact2: player.fact2
     }));
@@ -1970,6 +1971,8 @@ function buildEndingData(state, final, result) {
         survivors: state.players.filter(p => p.alive).map(p => p.name),
         eliminated: state.players.filter(p => !p.alive).map(p => p.name),
         balance: result.balance,
+        critical: result.critical || [],
+        forcedCritical: !!(result.critical && result.critical.length),
         openedRoomNames: final.openedRoomNames,
         roomOpeners: final.roomOpeners || [],
         openedRoomCount: final.openedRoomNames.length,
@@ -1997,7 +2000,14 @@ export function endGame(state) {
     addLog(state, `=== Игра окончена. Выжили: ${survivors.map(p => p.name).join(', ') || 'никто'} ===`, 'title');
     addLog(state, `=== КОНЦОВКА: ${result.title} ===`, 'title');
     addLog(state, result.text, 'ending');
-    addLog(state, `Интегральный балл: ${result.balance.score} из ${result.balance.maxScore}.`, 'info');
+    if (result.critical && result.critical.length) {
+        result.critical.forEach(item => {
+            addLog(state, `Критический игрок: ${item.name} — ${item.fieldLabel.toLowerCase()} «${item.trait}».`, 'ending');
+        });
+        addLog(state, 'Критическая характеристика отменяет итоговый балл: финал плохой при любых показателях.', 'info');
+    } else {
+        addLog(state, `Интегральный балл: ${result.balance.score} из ${result.balance.maxScore}.`, 'info');
+    }
 
     return { ok: true, state };
 }
@@ -2027,7 +2037,6 @@ function buildRoomInfo(state, scenario) {
             locked: !!room.locked,
             broken: !!room.broken,
             status,
-            unlockText: describeRoomUnlock(room),
             hasOpenerEver: !!keeper,
             hasOpenerAlive: !!(keeper && keeper.alive),
             openAtEnd: endMode ? isRoomOpenAtEnd(state, room) : false,

@@ -143,7 +143,7 @@ async function connect(mode) {
         app.uid = backend.uid;
         app.mode = mode;
 
-        setConnectionPill(mode, mode === 'local' ? '🧪 Локально' : '☁️ Онлайн',
+        setConnectionPill(mode, mode === 'local' ? 'Локально' : 'Онлайн',
             mode === 'local'
                 ? 'Локальный режим: игра работает между вкладками одного браузера'
                 : 'Firebase: игра синхронизируется через интернет');

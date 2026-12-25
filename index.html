@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#0b0f17">
+  <meta name="theme-color" content="#090c0e">
   <meta name="color-scheme" content="dark">
   <meta name="description" content="Shelter — онлайн-игра в бункер для компании из 4–15 человек. Создайте комнату, раздайте карты и решите, кто выживет.">
   <meta name="mobile-web-app-capable" content="yes">
@@ -18,13 +18,57 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+  <symbol id="i-brand" viewBox="0 0 24 24"><path d="M3 20h18M5 20V9l7-5 7 5v11M9 20v-6h6v6M8 11h8"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M9.5 20v-6h5v6"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c.4-4 2.4-6 6-6s5.6 2 6 6"/><circle cx="17" cy="9" r="2.2"/><path d="M15.5 14.2c2.9-.5 5 1.3 5.5 4.8"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
+  <symbol id="i-journal" viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 17h14M8 8h7M8 12h7"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.1 0l2-2A5 5 0 0 0 12 4l-1.2 1.2M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20l1.2-1.2"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+  <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M4 6h16v12H4zM8 10h8M8 14h5M16 6v12" stroke-dasharray="2 3"/></symbol>
+  <symbol id="i-cards" viewBox="0 0 24 24"><rect x="5" y="4" width="11" height="15" rx="2" transform="rotate(-8 5 4)"/><rect x="9" y="6" width="11" height="15" rx="2"/><path d="m13 13 1.5 1.5L17 11.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 9h12l1 11H5zM9 9V7a3 3 0 0 1 6 0v2M8 14h8v4H8z"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4"/><path d="m10.5 12.5 8.5-8.5M15.5 7.5l3 3M18 5l2 2"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2.5"/></symbol>
+  <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2M12 14v2.5"/></symbol>
+  <symbol id="i-crown" viewBox="0 0 24 24"><path d="m4 8 4 4 4-7 4 7 4-4-1.5 10h-13zM5 21h14"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6.1 8a7 7 0 0 1 11.7-1L20 12M4 12l2.2 5a7 7 0 0 0 11.7-1"/></symbol>
+  <symbol id="i-exit" viewBox="0 0 24 24"><path d="M10 4H5v16h5M9 12h11M16 8l4 4-4 4"/></symbol>
+  <symbol id="i-install" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2"/><path d="M12 7v7M9 11l3 3 3-3M10 18h4"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2.8 19a1.4 1.4 0 0 0 1.2 2h16a1.4 1.4 0 0 0 1.2-2zM12 9v4.5M12 17h.01"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+  <symbol id="i-circleCheck" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16 9.5"/></symbol>
+  <symbol id="i-circleX" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 8.5 7 7M15.5 8.5l-7 7"/></symbol>
+  <symbol id="i-stability" viewBox="0 0 24 24"><path d="M2 12h4l2.2-6.5 4 13 2.2-6.5H22"/></symbol>
+  <symbol id="i-food" viewBox="0 0 24 24"><path d="M4 10h16l-1.6 9H5.6zM7 7h10M4 10h16M9 4.5c0-1 .8-1.5 1.5-2M13 4.5c0-1 .8-1.5 1.5-2"/></symbol>
+  <symbol id="i-water" viewBox="0 0 24 24"><path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11zM9 14.5c.4 2 1.4 3 3 3.5"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M13.5 2.5 5 13h6l-.5 8.5L19 11h-6z"/></symbol>
+  <symbol id="i-medicine" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></symbol>
+  <symbol id="i-defense" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.5 3 7.5 7.5 9.5 4.5-2 7.5-5 7.5-9.5V6z"/><path d="m8.5 12 2.3 2.3 4.7-5"/></symbol>
+  <symbol id="i-rooms" viewBox="0 0 24 24"><path d="M5 21h14M7 21V4h10v17M14.5 12.5h.01"/></symbol>
+  <symbol id="i-specialists" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M5.8 16c.5-2 1.5-3 3.2-3s2.7 1 3.2 3M14.5 9.5h4M14.5 13h4"/></symbol>
+  <symbol id="i-trendUp" viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-9M15 6h6v6"/></symbol>
+  <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="8.5" cy="8.5" r=".9" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r=".9" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r=".9" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r=".9" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r=".9" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></symbol>
+  <symbol id="i-chevronRight" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></symbol>
+</svg>
 <noscript>
   <div class="card noscript-card">Для игры нужен включённый JavaScript.</div>
 </noscript>
 
 <header class="app-header">
   <div class="brand">
-    <span class="brand-icon" aria-hidden="true">🏚️</span>
+    <span class="brand-icon" aria-hidden="true"><svg class="icon brand-glyph"><use href="#i-brand"></use></svg></span>
     <div class="brand-text">
       <h1>Shelter</h1>
       <p>Выживите. Убедите остальных, что вы полезны.</p>
@@ -106,14 +150,14 @@
   </div>
 
   <div class="install-banner" id="installBanner" role="region" aria-label="Установка приложения Shelter" hidden>
-    <span class="install-icon" aria-hidden="true">📲</span>
+    <span class="install-icon" aria-hidden="true"><svg class="icon"><use href="#i-install"></use></svg></span>
     <div class="install-text">
       <b>Установить Shelter</b>
       <span id="installBannerText">Иконка на экране «Домой» и запуск без браузера.</span>
     </div>
     <div class="install-actions">
       <button id="installAppBtn" type="button">Установить</button>
-      <button id="dismissInstallBtn" class="icon-btn ghost" type="button" aria-label="Скрыть">✕</button>
+      <button id="dismissInstallBtn" class="icon-btn ghost" type="button" aria-label="Скрыть"><svg class="icon"><use href="#i-x"></use></svg></button>
     </div>
   </div>
 
@@ -135,15 +179,15 @@
       <span class="muted">Код комнаты</span>
       <div class="lobby-code-row">
         <span id="lobbyCode" class="room-code">------</span>
-        <button id="copyCodeBtn" class="icon-btn" type="button" aria-label="Скопировать код" title="Скопировать код">📋</button>
+        <button id="copyCodeBtn" class="icon-btn" type="button" aria-label="Скопировать код" title="Скопировать код"><svg class="icon"><use href="#i-copy"></use></svg></button>
       </div>
     </div>
-    <button id="leaveLobbyBtn" class="icon-btn ghost danger" type="button" aria-label="Выйти из комнаты" title="Выйти">✕</button>
+    <button id="leaveLobbyBtn" class="icon-btn ghost danger" type="button" aria-label="Выйти из комнаты" title="Выйти"><svg class="icon"><use href="#i-x"></use></svg></button>
   </header>
 
   <div class="invite-actions">
-    <button id="shareInviteBtn" class="ghost" type="button">🔗 Пригласить</button>
-    <button id="copyInviteBtn" class="ghost" type="button">📋 Копировать</button>
+    <button id="shareInviteBtn" class="ghost" type="button"><svg class="icon"><use href="#i-link"></use></svg> Пригласить</button>
+    <button id="copyInviteBtn" class="ghost" type="button"><svg class="icon"><use href="#i-copy"></use></svg> Копировать</button>
   </div>
   <details class="invite-details">
     <summary>Ссылка-приглашение</summary>
@@ -152,8 +196,8 @@
   <p id="lobbyModeNote" class="hint"></p>
 
   <div class="segmented" id="lobbyTabs" role="tablist" aria-label="Разделы лобби" hidden>
-    <button type="button" class="segmented-btn active" role="tab" aria-selected="true" data-lobby-tab="players">👥 Игроки <span id="lobbyTabCount" class="seg-badge"></span></button>
-    <button type="button" class="segmented-btn" role="tab" aria-selected="false" data-lobby-tab="settings" id="lobbyTabSettings">⚙️ Настройки</button>
+    <button type="button" class="segmented-btn active" role="tab" aria-selected="true" data-lobby-tab="players"><svg class="icon"><use href="#i-users"></use></svg> Игроки <span id="lobbyTabCount" class="seg-badge"></span></button>
+    <button type="button" class="segmented-btn" role="tab" aria-selected="false" data-lobby-tab="settings" id="lobbyTabSettings"><svg class="icon"><use href="#i-settings"></use></svg> Настройки</button>
   </div>
 
   <div class="lobby-panes" id="lobbyPanes">
@@ -212,6 +256,10 @@
           <p class="hint">Сначала категория, затем равновероятно конкретное состояние внутри категории.</p>
           <div id="lobbyHealthWeights" class="weight-grid"></div>
 
+          <h4>Фобии</h4>
+          <p class="hint">Сначала категория, затем равновероятно конкретная фобия внутри категории. «Нет фобий» входит в нейтральные.</p>
+          <div id="lobbyPhobiaWeights" class="weight-grid"></div>
+
           <h4>Ориентация</h4>
           <p class="hint">Для каждого игрока независимо выбирается вариант с заданным весом.</p>
           <div id="lobbyOrientationWeights" class="weight-grid"></div>
@@ -234,11 +282,11 @@
       <span id="gameRound" class="game-round"></span>
       <span id="gamePhase" class="phase-badge"></span>
     </div>
-    <button id="gameMenuBtn" class="icon-btn" type="button" aria-label="Меню игры" title="Меню игры">⋯</button>
+    <button id="gameMenuBtn" class="icon-btn" type="button" aria-label="Меню игры" title="Меню игры"><svg class="icon"><use href="#i-menu"></use></svg></button>
   </header>
 
   <div id="hostOfflineBanner" class="banner warn" hidden>
-    ⏸️ Хост не в сети — игра ждёт его возвращения. Если хост закрыл вкладку, попросите его открыть игру снова по той же ссылке.
+    <svg class="icon"><use href="#i-pause"></use></svg> Хост не в сети — игра ждёт его возвращения. Если хост закрыл вкладку, попросите его открыть игру снова по той же ссылке.
   </div>
 
   <div class="game-panes" id="gamePanes">
@@ -248,7 +296,7 @@
 
     <section class="game-pane" data-pane="players" role="tabpanel" aria-label="Игроки">
       <div class="pane-head">
-        <h2>👥 Игроки</h2>
+        <h2><svg class="icon"><use href="#i-users"></use></svg> Игроки</h2>
         <span id="playersAliveMeta" class="muted"></span>
       </div>
       <p class="hint">У живых игроков видны только раскрытые характеристики. У изгнанных раскрываются все.</p>
@@ -270,7 +318,7 @@
 
     <section class="game-pane game-pane-log" data-pane="log" role="tabpanel" aria-label="Журнал">
       <div class="pane-head">
-        <h2>📜 Журнал партии</h2>
+        <h2><svg class="icon"><use href="#i-journal"></use></svg> Журнал партии</h2>
       </div>
       <div id="gameNotifications" class="notification-stack" hidden></div>
       <div id="gameLog" class="game-log"></div>
@@ -279,21 +327,21 @@
 
   <nav class="tabbar" id="gameTabbar" role="tablist" aria-label="Разделы игры">
     <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="turn">
-      <span class="tab-icon" aria-hidden="true">🎯</span>
+      <span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-target"></use></svg></span>
       <span class="tab-label">Ход</span>
       <span class="tab-dot" id="turnTabDot" hidden></span>
     </button>
     <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="players">
-      <span class="tab-icon" aria-hidden="true">👥</span>
+      <span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-users"></use></svg></span>
       <span class="tab-label">Игроки</span>
       <span class="tab-badge" id="playersTabBadge"></span>
     </button>
     <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="bunker">
-      <span class="tab-icon" aria-hidden="true">🏠</span>
+      <span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-brand"></use></svg></span>
       <span class="tab-label">Бункер</span>
     </button>
     <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="log">
-      <span class="tab-icon" aria-hidden="true">📜</span>
+      <span class="tab-icon" aria-hidden="true"><svg class="icon"><use href="#i-journal"></use></svg></span>
       <span class="tab-label">Журнал</span>
       <span class="tab-dot" id="logTabDot" hidden></span>
     </button>
@@ -307,7 +355,7 @@
     <h2>Меню игры</h2>
     <p class="hint">Комната <b id="menuCode">------</b> <span id="menuMode" class="muted"></span></p>
     <div id="hostExpelPanel" class="host-expel-panel" hidden>
-      <p class="host-expel-title">👑 Досрочное изгнание</p>
+      <p class="host-expel-title"><svg class="icon"><use href="#i-crown"></use></svg> Досрочное изгнание</p>
       <p class="hint">Изгнать игрока можно в любой момент партии. Это изгнание засчитается в ближайшее голосование и уменьшит его квоту на одного человека.</p>
       <label class="action-label">Кого изгнать?
         <select id="hostExpelTarget"></select>
@@ -315,11 +363,11 @@
       <button id="hostExpelBtn" class="danger-btn btn-block" type="button">Изгнать выбранного игрока</button>
     </div>
     <div class="sheet-actions">
-      <button id="copyGameCodeBtn" class="sheet-action" type="button">📋 Скопировать код комнаты</button>
-      <button id="shareGameBtn" class="sheet-action" type="button">🔗 Пригласить друзей</button>
-      <button id="installAppBtnMenu" class="sheet-action" type="button" hidden>📲 Установить приложение</button>
-      <button id="hostRestartBtn" class="sheet-action" type="button" hidden>🔄 Перезапустить игру</button>
-      <button id="leaveGameBtn" class="sheet-action danger" type="button">🚪 Выйти из комнаты</button>
+      <button id="copyGameCodeBtn" class="sheet-action" type="button"><svg class="icon"><use href="#i-copy"></use></svg> Скопировать код комнаты</button>
+      <button id="shareGameBtn" class="sheet-action" type="button"><svg class="icon"><use href="#i-link"></use></svg> Пригласить друзей</button>
+      <button id="installAppBtnMenu" class="sheet-action" type="button" hidden><svg class="icon"><use href="#i-install"></use></svg> Установить приложение</button>
+      <button id="hostRestartBtn" class="sheet-action" type="button" hidden><svg class="icon"><use href="#i-refresh"></use></svg> Перезапустить игру</button>
+      <button id="leaveGameBtn" class="sheet-action danger" type="button"><svg class="icon"><use href="#i-exit"></use></svg> Выйти из комнаты</button>
       <button class="sheet-action ghost" type="button" data-close="gameMenuModal">Закрыть</button>
     </div>
   </div>
@@ -343,7 +391,7 @@
 <div class="modal-overlay sheet-overlay" id="restartModal" data-modal>
   <div class="modal sheet" role="dialog" aria-modal="true" aria-labelledby="restartTitle">
     <div class="sheet-handle" aria-hidden="true"></div>
-    <h2 id="restartTitle">🔄 Перезапустить игру?</h2>
+    <h2 id="restartTitle"><svg class="icon"><use href="#i-refresh"></use></svg> Перезапустить игру?</h2>
     <p>Текущая партия завершится, все игроки вернутся в лобби этой же комнаты. Карты будут розданы заново.</p>
     <div class="modal-actions">
       <button id="confirmRestartBtn" class="danger-btn btn-block" type="button">Да, перезапустить</button>
@@ -355,7 +403,7 @@
 <div class="modal-overlay sheet-overlay" id="installHelpModal" data-modal>
   <div class="modal sheet" role="dialog" aria-modal="true" aria-labelledby="installHelpTitle">
     <div class="sheet-handle" aria-hidden="true"></div>
-    <h2 id="installHelpTitle">📲 Установить Shelter</h2>
+    <h2 id="installHelpTitle"><svg class="icon"><use href="#i-install"></use></svg> Установить Shelter</h2>
     <p id="installHelpIntro">Игра появится на главном экране и будет открываться в отдельном окне — без адресной строки.</p>
     <ol class="install-steps" id="installHelpSteps"></ol>
     <p class="hint">Если браузер не показывает установку, игру всё равно можно открыть по ссылке и добавить в закладки.</p>

@@ -5,6 +5,7 @@
 // остаётся в state.final и не перегружает интерфейс.
 
 import { escapeHtml, toArray } from '../utils.js';
+import { icon } from './icons.js';
 
 const VERDICT_LABELS = {
     good: 'Хорошая концовка',
@@ -28,7 +29,7 @@ function factorRow(component, weak = false) {
         ? `−${trimNumber(component.lostPoints)}`
         : plus(component.points);
     return `<li class="ending-factor ${weak ? 'weak' : 'strong'}">
-        <span class="ending-factor-icon" aria-hidden="true">${escapeHtml(component.icon || '•')}</span>
+        <span class="ending-factor-icon" aria-hidden="true">${icon(component.icon || 'dot')}</span>
         <span class="ending-factor-label">${escapeHtml(component.label || '')}</span>
         <span class="ending-factor-detail">${escapeHtml(component.detail || '')}</span>
         <b class="ending-factor-points">${escapeHtml(points)}</b>
@@ -83,17 +84,34 @@ function factorsBlock(ending) {
     const columns = [];
     if (strengths.length) {
         columns.push(`<div class="ending-factor-column strengths">
-            <h3>💪 Сильные стороны</h3>
+            <h3>${icon('trendUp')} Сильные стороны</h3>
             <ul class="ending-factor-list">${strengths.map(component => factorRow(component)).join('')}</ul>
         </div>`);
     }
     if (weaknesses.length) {
         columns.push(`<div class="ending-factor-column weaknesses">
-            <h3>⚠️ Слабые места</h3>
+            <h3>${icon('alert')} Слабые места</h3>
             <ul class="ending-factor-list">${weaknesses.map(component => factorRow(component, true)).join('')}</ul>
         </div>`);
     }
     return columns.length ? `<div class="ending-factors">${columns.join('')}</div>` : '';
+}
+
+function criticalBlock(items) {
+    const critical = toArray(items).filter(item => item && typeof item === 'object');
+    if (!critical.length) return '';
+    const heading = critical.length === 1 ? 'Критический игрок' : 'Критические игроки';
+    return `<section class="ending-critical-card" role="alert" aria-label="${heading}">
+        <div class="ending-critical-kicker">${icon('alert')} Критический исход</div>
+        <h3>${heading}</h3>
+        <ul class="ending-critical-list">
+            ${critical.map(item => `<li>
+                <span class="ending-critical-name">${escapeHtml(item.name || 'Игрок')}</span>
+                <span class="ending-critical-trait">${escapeHtml(item.fieldLabel || 'Характеристика')} · «${escapeHtml(item.trait || '')}»</span>
+            </li>`).join('')}
+        </ul>
+        <p class="ending-critical-note">В бункер прошёл игрок с катастрофической характеристикой. Итоговый балл больше не имеет значения — финал плохой.</p>
+    </section>`;
 }
 
 export function endingPanel(app) {
@@ -105,9 +123,11 @@ export function endingPanel(app) {
     const survivors = toArray(ending.survivors);
     const eliminated = toArray(ending.eliminated);
     const roomOpeners = toArray(ending.roomOpeners);
+    const critical = toArray(ending.critical);
+    const forcedCritical = critical.length > 0 || !!ending.forcedCritical;
     const isHost = !!(app.meta && app.meta.hostUid === app.uid);
 
-    return `<div class="end-game-panel ${escapeHtml(ending.type || 'neutral')}">
+    return `<div class="end-game-panel ${escapeHtml(ending.type || 'neutral')} ${forcedCritical ? 'forced-critical' : ''}">
         <div class="ending-heading">
             ${ending.scenarioTitle ? `<p class="ending-scenario">${escapeHtml(ending.scenarioTitle)}</p>` : ''}
             <h2>${escapeHtml(ending.title || 'Финал')}</h2>
@@ -115,17 +135,16 @@ export function endingPanel(app) {
         <div class="ending-story ${escapeHtml(ending.type || 'neutral')}">
             <p>${escapeHtml(ending.text || '')}</p>
         </div>
-        ${scoreBlock(ending)}
-        ${factorsBlock(ending)}
+        ${critical.length ? criticalBlock(critical) : `${scoreBlock(ending)}${factorsBlock(ending)}`}
         ${roomOpeners.length
-        ? `<div class="ending-room-openers"><span class="ending-roster-label">🔑 Комнаты открыли</span> ${roomOpeners
+        ? `<div class="ending-room-openers"><span class="ending-roster-label">${icon('key')} Комнаты открыли</span> ${roomOpeners
             .map(item => `${escapeHtml(item.roomName)} — <b>${escapeHtml(item.name)}</b>`)
             .join(' · ')}</div>`
         : ''}
         <div class="ending-roster">
-            <p><span class="ending-roster-label">🟢 В бункере</span> ${survivors.map(escapeHtml).join(', ') || 'никто'}</p>
+            <p><span class="ending-roster-label">${icon('circleCheck')} В бункере</span> ${survivors.map(escapeHtml).join(', ') || 'никто'}</p>
             ${eliminated.length
-        ? `<p><span class="ending-roster-label">🔴 Изгнаны</span> ${eliminated.map(escapeHtml).join(', ')}</p>`
+        ? `<p><span class="ending-roster-label">${icon('circleX')} Изгнаны</span> ${eliminated.map(escapeHtml).join(', ')}</p>`
         : ''}
         </div>
         <div class="end-actions">

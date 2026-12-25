@@ -8,12 +8,49 @@
 // ============================================================================
 
 import { RESOURCE_META } from '../config.js';
-import { getScenario } from '../scenarios/index.js';
+import { getScenario, getCatastrophicTraits } from '../scenarios/index.js';
 import { clamp, toArray } from '../utils.js';
 
 export const MAX_SCORE = 100;
 export const STABILITY_MIN = -5;
 export const STABILITY_MAX = 5;
+
+const CATASTROPHIC_PROFILE_FIELDS = [
+    { field: 'profession', section: 'profession', fieldLabel: 'Профессия' },
+    { field: 'health', section: 'health', fieldLabel: 'Здоровье' },
+    { field: 'hobby', section: 'hobby', fieldLabel: 'Хобби' },
+    { field: 'phobia', section: 'phobia', fieldLabel: 'Фобия' },
+    { field: 'skill', section: 'skill', fieldLabel: 'Навык' },
+    { field: 'character', section: 'character', fieldLabel: 'Характер' },
+    { field: 'luggage1', section: 'luggage', fieldLabel: 'Багаж 1' },
+    { field: 'luggage2', section: 'luggage', fieldLabel: 'Багаж 2' },
+    { field: 'fact1', section: 'fact', fieldLabel: 'Факт 1' },
+    { field: 'fact2', section: 'fact', fieldLabel: 'Факт 2' }
+];
+
+export function findCriticalSurvivors(scenario, final) {
+    if (!scenario || !final) return [];
+    const catastrophic = getCatastrophicTraits(scenario);
+    const survivors = toArray(final.survivorProfiles);
+    const found = [];
+
+    survivors.forEach((player, index) => {
+        CATASTROPHIC_PROFILE_FIELDS.forEach(spec => {
+            const criticalValues = toArray(catastrophic[spec.section]);
+            const trait = player && player[spec.field];
+            if (!trait || !criticalValues.includes(trait)) return;
+            found.push({
+                uid: player.uid || `survivor-${index + 1}`,
+                name: player.name || `Игрок ${index + 1}`,
+                field: spec.field,
+                fieldLabel: spec.fieldLabel,
+                trait
+            });
+        });
+    });
+
+    return found;
+}
 
 function round1(value) {
     return Math.round(value * 10) / 10;
@@ -105,7 +142,7 @@ export function computeIntegratedBalance(scenario, final) {
             group: 'stability',
             kind: 'stability',
             label: 'Стабильность',
-            icon: '🧠',
+            icon: 'stability',
             value: stability,
             target: STABILITY_MAX,
             ratio,
@@ -144,7 +181,7 @@ export function computeIntegratedBalance(scenario, final) {
             group: 'rooms',
             kind: 'rooms',
             label: 'Открытые комнаты',
-            icon: '🚪',
+            icon: 'rooms',
             value: openedRooms.length,
             target: rooms.length,
             ratio,
@@ -174,7 +211,7 @@ export function computeIntegratedBalance(scenario, final) {
             kind: 'specialist',
             keyGroupId: group.id,
             label: group.label,
-            icon: '🧑‍🔧',
+            icon: 'specialists',
             value: matched.length,
             target: need,
             ratio,
@@ -197,16 +234,28 @@ export function computeIntegratedBalance(scenario, final) {
     let type = 'neutral';
     if (Number.isFinite(thresholds.good) && score >= thresholds.good) type = 'good';
     else if (Number.isFinite(thresholds.bad) && score < thresholds.bad) type = 'bad';
+    const scoreType = type;
 
-    const info = (scenario.endings && scenario.endings[type]) || { title: 'Финал', text: '' };
+    const critical = findCriticalSurvivors(scenario, final);
+    const forcedByCritical = critical.length > 0;
+    if (forcedByCritical) type = 'bad';
+
+    const endings = scenario.endings || {};
+    const info = forcedByCritical
+        ? (endings.critical || endings.bad || { title: 'Финал', text: '' })
+        : (endings[type] || { title: 'Финал', text: '' });
     return {
         type,
         title: info.title,
         text: info.text,
+        critical,
+        forcedByCritical,
         balance: {
             score,
             maxScore: MAX_SCORE,
             thresholds,
+            scoreType,
+            forcedByCritical,
             components
         }
     };
@@ -214,6 +263,6 @@ export function computeIntegratedBalance(scenario, final) {
 
 export function evaluateEnding(final) {
     const scenario = getScenario(final && final.scenarioId);
-    if (!scenario) return { type: 'neutral', title: 'Финал', text: '', balance: null };
+    if (!scenario) return { type: 'neutral', title: 'Финал', text: '', critical: [], forcedByCritical: false, balance: null };
     return computeIntegratedBalance(scenario, final);
 }
