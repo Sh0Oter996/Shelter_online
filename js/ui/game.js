@@ -356,8 +356,13 @@ function renderBunkerBar(app) {
     $('gameBunkerMeta').textContent = scenario
         ? `${scenario.bunkerSize}${scenario.plannedStay ? ` · Планируемое время: ${scenario.plannedStay}` : ''}`
         : '';
-    $('gameResources').innerHTML = scenario
-        ? resourceChips(state.baseResources, state.baseStability)
+    const bunker = state && state.bunker;
+    $('gameResources').innerHTML = scenario && bunker
+        ? resourceChips(bunker.resources, bunker.stability, {
+            eventsEnabled: !!(state.settings && state.settings.eventsEnabled),
+            threat: bunker.threat,
+            equipment: bunker.equipment
+        })
         : '';
 }
 
@@ -423,13 +428,19 @@ function renderGameNotifications(app) {
     }).join('');
 }
 
-function resourceChips(resources, stability) {
+function resourceChips(resources, stability, extra = {}) {
     const parts = Object.keys(RESOURCE_META).map(key => {
         const meta = RESOURCE_META[key];
         const value = Number((resources || {})[key]) || 0;
         return `<span class="resource-chip ${value <= 1 ? 'low' : ''}">${icon(meta.icon)}<span>${meta.label}:</span> <b>${value}</b></span>`;
     });
     parts.push(`<span class="resource-chip ${Number(stability) < 0 ? 'low' : ''}">${icon('stability')}<span>Стабильность:</span> <b>${signed(Number(stability) || 0)}</b></span>`);
+    if (extra.eventsEnabled) {
+        const threat = Math.max(0, Number(extra.threat) || 0);
+        const equipment = Math.max(0, Number(extra.equipment) || 0);
+        parts.push(`<span class="resource-chip ${threat >= 7 ? 'low' : ''}">${icon('alert')}<span>Угроза:</span> <b>${threat}</b></span>`);
+        parts.push(`<span class="resource-chip ${equipment === 0 ? 'low' : ''}">${icon('bag')}<span>Снаряжение:</span> <b>${equipment}</b></span>`);
+    }
     return parts.join('');
 }
 
@@ -470,15 +481,23 @@ function buildPanels(app) {
         return status + deciderPanel(app) + ownCardPanel(app, true);
     }
 
+    if (state.phase === 'event') {
+        return status + eventPanel(app);
+    }
+
     return `<div class="card"><p>Неизвестная фаза: ${escapeHtml(state.phase)}</p></div>`;
 }
 
 function statusStrip(app) {
     const state = app.state;
     const players = toArray(state.players);
+    const crisis = state.activeCrisis
+        ? `<span class="status-pill crisis-pill">${icon('alert')} Кризис: <b>идёт</b></span>`
+        : '';
     return `<div class="status-strip">
-        <span class="status-pill">${icon('users')} Живых: <b>${Number(state.aliveCount) || 0}</b> из ${players.length}</span>
-        <span class="status-pill">${icon('target')} Выжить: <b>${Number(state.survivorsTarget) || 0}</b></span>
+        <span class="status-pill">${icon('users')} В игре: <b>${Number(state.aliveCount) || 0}</b> из ${players.length}</span>
+        <span class="status-pill">${icon('target')} Остаться: <b>${Number(state.survivorsTarget) || 0}</b></span>
+        ${crisis}
     </div>`;
 }
 
@@ -490,7 +509,7 @@ function renderTabBadges(app) {
     if ($('playersTabBadge')) $('playersTabBadge').textContent = `${alive}/${players.length}`;
     if ($('playersAliveMeta')) {
         $('playersAliveMeta').textContent =
-            `Живых: ${alive} из ${players.length} · выжить должно: ${state.survivorsTarget}`;
+            `В игре: ${alive} из ${players.length} · должно остаться: ${state.survivorsTarget}`;
     }
 }
 
@@ -509,7 +528,8 @@ function currentAction(app) {
     if (state.phase === 'reveal' && hand.isMyTurn) return 'reveal';
     if (state.phase === 'vote' && hand.isMyVote) return 'vote';
     if (state.phase === 'vote-result' && isHost) return 'continue';
-    if (state.phase === 'decider' && hand.isDecider) return 'decider';
+    if (state.phase === 'decider' && isHost) return 'decider';
+    if (state.phase === 'event') return isHost ? 'event' : 'event-wait';
     return '';
 }
 
@@ -518,7 +538,9 @@ const ACTION_MESSAGES = {
     reveal: 'Ваш ход: раскройте одну характеристику в карточке.',
     vote: 'Ваше голосование: выберите, кого изгнать.',
     'continue': 'Голосование закончено — посмотрите итоги и продолжите.',
-    decider: 'Ваш решающий голос: совещайтесь с выбывшими.',
+    decider: 'Выбывшие совещаются — внесите их общее решение.',
+    event: 'Событие бункера: примите решение и передайте слово игрокам.',
+    'event-wait': 'Событие бункера — посмотрите, что происходит.',
     ended: 'Партия завершена — смотрите итоги.'
 };
 
@@ -567,15 +589,24 @@ function storyPanel(app) {
 
     return `<div class="card story-start">
         <h2>${escapeHtml(scenario.title)}</h2>
+        <p class="story-premise"><b>Вы уже в бункере.</b> Теперь предстоит решить, кто в нём останется.</p>
         <p class="story-desc">${escapeHtml(scenario.apocalypse)}</p>
         <p>${escapeHtml(scenario.bunkerDesc)}</p>
         <p class="story-meta">${escapeHtml(scenario.bunkerSize)}</p>
         ${scenario.plannedStay ? `<p class="planned-stay">${icon('clock')} Планируемое время в бункере: <b>${escapeHtml(scenario.plannedStay)}</b></p>` : ''}
-        <p><b>Стартовые параметры бункера:</b></p>
-        <div class="resources-bar">${resourceChips(state.baseResources, state.baseStability)}</div>
+        <p><b>Текущие параметры бункера:</b></p>
+        <div class="resources-bar">${resourceChips(
+        (state.bunker && state.bunker.resources) || state.baseResources,
+        state.bunker ? state.bunker.stability : state.baseStability,
+        {
+            eventsEnabled: !!(state.settings && state.settings.eventsEnabled),
+            threat: state.bunker && state.bunker.threat,
+            equipment: state.bunker && state.bunker.equipment
+        }
+    )}</div>
         <p class="hint">Все игроки изучают историю. Полное описание комнат — во вкладке «Бункер».</p>
         ${isHost
-        ? `<button data-action="begin">Войти в бункер и начать раунд 1</button>`
+        ? `<button data-action="begin">Остаться в бункере и начать раунд 1</button>`
         : `<p class="waiting-note">Ждём, пока хост начнёт раунд.</p>`}
     </div>`;
 }
@@ -610,6 +641,18 @@ function avatarHtml(name, extraClass = '') {
 // помещались в половину экрана без разрыва посередине слова.
 function valueClass(value) {
     return String(value == null ? '' : value).length > 15 ? ' long' : '';
+}
+
+function playerStatesBlock(states) {
+    const list = toArray(states);
+    if (!list.length) return '';
+    return `<div class="player-states">
+        <div class="player-states-title">${icon('alert')} Состояния</div>
+        ${list.map(active => `<div class="player-state-row">
+            <b>${escapeHtml(active.name || 'Состояние')}</b>
+            <span>${escapeHtml(active.effectText || active.desc || '')}</span>
+        </div>`).join('')}
+    </div>`;
 }
 
 function ownCardPanel(app, compact = false) {
@@ -692,9 +735,9 @@ function ownCardPanel(app, compact = false) {
     let conditionBlock = '';
     if (conditionCard) {
         const hint = conditionCard.trigger === 'entry'
-            ? 'Сработает в финале, если вы пройдёте в бункер.'
+            ? 'Сработает в финале, если вы останетесь в бункере.'
             : conditionCard.trigger === 'immediate'
-                ? 'Сработает сразу после вашего изгнания.'
+                ? 'Сработает сразу после вашего выбытия.'
                 : 'Сработает в финале, если вас изгонят.';
         conditionBlock = `<div class="secret-card condition-card">
             <div class="secret-card-title">${icon('ticket')} Секретное условие</div>
@@ -719,29 +762,32 @@ function ownCardPanel(app, compact = false) {
                 .join(', ');
             return `<li>${ability.action === 'починить' ? `${icon('wrench')} починить` : `${icon('unlock')} открыть`} «${escapeHtml(ability.roomName)}»${matches ? ` — ${matches}` : ' — личный допуск'}</li>`;
         }).join('')}</ul>
-            <p class="hint">Личность хранителя видите только вы. Если вас изгонят, комната останется закрытой навсегда.</p>
+            <p class="hint">Личность хранителя видите только вы. Если вы выбудете, комната останется закрытой навсегда.</p>
            </div>`
         : '';
 
     const statusHint = !alive
-        ? `<p class="hint">Вы изгнаны и наблюдаете за партией.</p>`
+        ? `<p class="hint">Вы выбыли и наблюдаете за партией.</p>`
         : myTurn
             ? `<p class="hint strong-hint">Ваш ход: нажмите на одну характеристику, чтобы раскрыть её для всех.</p>`
             : `<p class="hint">Свои значения видите только вы. Сейчас ${state.currentName ? `ходит <b>${escapeHtml(state.currentName)}</b>` : 'идёт голосование'}.</p>`;
 
     const traitsBlock = `<div class="traits-grid">${traits}</div>`;
     const secretBlocks = `${actionBlock}${conditionBlock}${bonus}${abilityBlock}`;
+    const publicMe = toArray(state.players).find(item => item.uid === app.uid);
+    const statesBlock = playerStatesBlock(publicMe && publicMe.states);
 
     return `<div class="card own-card ${compact ? 'compact' : ''}">
         <div class="own-card-head">
             <h2>${avatarHtml(player.name)} Ваша карточка: <span class="player-tag">${escapeHtml(player.name)}</span></h2>
-            <span class="badge ${alive ? 'alive-badge' : 'dead-badge'}">${alive ? 'в игре' : 'изгнан(а)'}</span>
+            <span class="badge ${alive ? 'alive-badge' : 'dead-badge'}">${alive ? 'в игре' : 'выбыл(а)'}</span>
         </div>
         <div class="base-traits">
             <div class="trait trait-base trait-field-profession revealed"><span class="label">Профессия</span><span class="value${valueClass(profession)}">${escapeHtml(profession)}</span></div>
             <div class="trait trait-base trait-field-sex revealed"><span class="label">Пол</span><span class="value${valueClass(sex)}">${escapeHtml(sex)}</span></div>
         </div>
         ${statusHint}
+        ${statesBlock}
         ${myTurn ? traitsBlock + secretBlocks : secretBlocks + traitsBlock}
         ${isHost ? `<p class="host-note">${icon('crown')} Вы хост: только вы можете начинать раунды, продолжать после голосований, досрочно изгонять игроков через меню игры и перезапускать игру. Держите вкладку открытой.</p>` : ''}
     </div>`;
@@ -878,10 +924,150 @@ function voteResultsPanel(app) {
     </div>`;
 }
 
+function eventChangesHtml(changes) {
+    const list = toArray(changes);
+    if (!list.length) return '';
+    return `<div class="event-changes">${list.map(change => {
+        const delta = Number(change.delta) || 0;
+        return `<span class="event-change ${delta > 0 ? 'up' : 'down'}">
+            ${escapeHtml(change.label || change.key || '')} <b>${escapeHtml(signed(delta))}</b>
+        </span>`;
+    }).join('')}</div>`;
+}
+
+function eventResultHtml(event) {
+    const result = event.result;
+    if (!result) return '';
+    const stateEvents = toArray(result.stateEvents);
+    const deaths = toArray(result.deaths);
+    const outcomeClass = result.success === true ? 'success' : (result.success === false ? 'failure' : '');
+    return `<div class="event-outcome ${outcomeClass}">
+        <h3>${escapeHtml(result.title || 'Итог события')}</h3>
+        <p>${escapeHtml(result.text || '')}</p>
+        ${eventChangesHtml(result.changes)}
+        ${stateEvents.length ? `<div class="event-state-results">${stateEvents.map(item => `<div class="event-state-result">
+            <b>${escapeHtml(item.playerName || 'Игрок')}</b> — ${escapeHtml(item.stateName || 'состояние')}.
+            ${item.treated === true ? '<span class="event-treated">Вылечено</span>' : (item.treated === false ? '<span class="event-untreated">Остаётся до финала</span>' : '')}
+        </div>`).join('')}</div>` : ''}
+        ${deaths.length ? `<p class="event-deaths">${icon('alert')} Погибли: <b>${deaths.map(item => escapeHtml(item.name || '')).join(', ')}</b></p>` : ''}
+    </div>`;
+}
+
+function eventOptionHtml(option, disabled = false) {
+    const cost = Number(option.equipmentCost) || 0;
+    return `<span class="event-option-body">
+        <span class="event-option-head"><b>${escapeHtml(option.label || '')}</b>${cost ? `<span class="event-cost">−${cost} снаряжение</span>` : ''}</span>
+        <span class="event-option-desc">${escapeHtml(option.description || '')}</span>
+        ${option.riskText ? `<span class="event-risk">${icon('alert')} ${escapeHtml(option.riskText)}</span>` : ''}
+    </span>`;
+}
+
+function eventPanel(app) {
+    const state = app.state;
+    const event = state.event;
+    const isHost = app.meta.hostUid === app.uid;
+    if (!event) return `<div class="card event-card"><p>Загружаем событие…</p></div>`;
+    const isCrisis = event.kind === 'crisis';
+    const isOuting = event.kind === 'outing';
+    const alive = toArray(state.players).filter(player => player.alive);
+    const stageLabel = isCrisis
+        ? (event.stage >= 2 ? 'Развязка' : `Этап ${event.stage + 1} из 2`)
+        : '';
+    const flags = event.kind === 'signal' ? 'СИГНАЛ' : (event.kind === 'outing' ? 'ВЫЛАЗКА' : 'КРИЗИС');
+    const options = toArray(event.options);
+    const equipment = event.equipment || { available: 0, max: 0 };
+
+    let content = '';
+    if (event.step === 'decision') {
+        const choices = [];
+        if (isOuting) {
+            const teamSize = Number(event.teamSize) || 1;
+            choices.push(`<p class="event-instruction">Выберите <b>${teamSize}</b> участник(ов) вылазки. Решение принимает хост после общего обсуждения.</p>`);
+            choices.push(`<div class="event-team-grid">${alive.map(player => `
+                <label class="event-team-option">
+                    <input type="checkbox" name="eventTeam" value="${escapeHtml(player.uid)}" ${isHost ? '' : 'disabled'}>
+                    <span>${escapeHtml(player.name)}${player.uid === app.uid ? ' (вы)' : ''}</span>
+                </label>`).join('')}
+            </div>`);
+        } else if (options.length) {
+            choices.push(`<div class="event-options">${options.map((option, index) => isHost
+                ? `<label class="event-option ${option.available === false ? 'disabled' : ''}">
+                    <input type="radio" name="eventOption" value="${escapeHtml(option.id)}" ${index === 0 && option.available !== false ? 'checked' : ''} ${option.available === false ? 'disabled' : ''}>
+                    ${eventOptionHtml(option)}
+                </label>`
+                : `<div class="event-option">${eventOptionHtml(option, true)}</div>`).join('')}
+            </div>`);
+        } else if (isCrisis) {
+            choices.push('<p class="event-instruction">Все решения уже приняты. Хост запускает развязку кризиса.</p>');
+        }
+
+        if (equipment.available > 0 && equipment.max > 0) {
+            const numbers = Array.from({ length: Number(equipment.max) + 1 }, (_, index) => index);
+            choices.push(`<label class="field event-equipment-field">Сколько снаряжения выделить?
+                <select id="eventEquipment" ${isHost ? '' : 'disabled'}>
+                    ${numbers.map(number => `<option value="${number}">${number}</option>`).join('')}
+                </select>
+                <span class="hint">Доступно: ${escapeHtml(String(equipment.available))}. Точная прибавка к шансам не показывается.</span>
+            </label>`);
+        } else if (equipment.available === 0) {
+            choices.push('<p class="event-equipment-note">Снаряжения не осталось — этот выбор придётся делать без него.</p>');
+        }
+
+        const action = isCrisis && event.stage >= 2 ? 'event-resolve' : 'event-choose';
+        const buttonLabel = isCrisis && event.stage >= 2
+            ? 'Разыграть исход'
+            : (isCrisis ? 'Подтвердить выбор' : (isOuting ? 'Отправить команду' : 'Выбрать ответ'));
+        if (isHost) {
+            choices.push(`<div class="event-controls">
+                <button type="button" data-action="${action}">${buttonLabel}</button>
+                <button type="button" class="skip-btn" data-action="event-skip">Пропустить событие</button>
+            </div>
+            <p class="hint">Пропуск отменяет событие без последствий. Решение хоста окончательно.</p>`);
+        } else {
+            choices.push('<p class="waiting-note">Решение принимает хост. Сейчас можно обсудить варианты вслух.</p>');
+        }
+        content = choices.join('');
+    } else if (event.step === 'treatment') {
+        const pending = toArray(event.pendingTreatments);
+        content = `${eventResultHtml(event)}
+            <div class="event-treatment-list">
+            ${pending.map(item => `<div class="event-treatment-card">
+                <div class="event-treatment-head">${icon('alert')} Новое состояние: <b>${escapeHtml(item.playerName)} — ${escapeHtml(item.stateName)}</b></div>
+                <p>${escapeHtml(item.desc || '')}</p>
+                <p class="event-effect-text">${escapeHtml(item.effectText || '')}</p>
+                <p class="event-treatment-cost">Лечение: ${item.treatment
+            ? `<b>${escapeHtml(String(item.treatment.amount))} ${escapeHtml(item.treatmentLabel || item.treatment.resource)}</b>`
+            : 'недоступно'}.</p>
+                ${isHost ? `<div class="event-treatment-actions">
+                    <button type="button" data-action="event-treat" data-index="${Number(item.index)}" data-accept="1" ${item.canTreat ? '' : 'disabled'}>Вылечить</button>
+                    <button type="button" class="skip-btn" data-action="event-treat" data-index="${Number(item.index)}" data-accept="0">Оставить состояние</button>
+                </div>` : ''}
+            </div>`).join('')}
+            </div>
+            ${isHost
+            ? '<p class="hint">Решение о лечении принимается сразу после получения состояния. Позже вылечить его будет нельзя.</p>'
+            : '<p class="waiting-note">Хост решает, лечить ли новое состояние.</p>'}`;
+    } else if (event.step === 'result') {
+        content = `${eventResultHtml(event)}
+            ${isHost
+            ? '<div class="event-controls"><button type="button" data-action="continue">Продолжить игру</button></div>'
+            : '<p class="waiting-note">Ждём, пока хост продолжит игру.</p>'}`;
+    }
+
+    return `<div class="card event-card event-${escapeHtml(event.kind)}">
+        <div class="event-kicker">${icon(event.kind === 'outing' ? 'target' : 'alert')} ${flags}${stageLabel ? ` · ${stageLabel}` : ''}</div>
+        <h2>${escapeHtml(event.title || 'Событие')}</h2>
+        ${event.stageTitle && event.step === 'decision' ? `<h3 class="event-stage-title">${escapeHtml(event.stageTitle)}</h3>` : ''}
+        <p class="event-text">${escapeHtml(event.text || '')}</p>
+        ${event.riskText && event.step === 'decision' ? `<p class="event-risk event-common-risk">${icon('alert')} ${escapeHtml(event.riskText)}</p>` : ''}
+        ${content}
+    </div>`;
+}
+
 function deciderPanel(app) {
     const state = app.state;
-    const hand = app.hand;
     const vote = state.vote;
+    const isHost = app.meta.hostUid === app.uid;
     const candidates = toArray(vote.deciderCandidateUids)
         .map(uid => state.players.find(p => p.uid === uid))
         .filter(Boolean);
@@ -893,13 +1079,13 @@ function deciderPanel(app) {
 
     return `<div class="card decider-panel">
         <h2>${icon('users')} Решающий голос выбывших</h2>
-        <p>Голоса разделились. Все выбывшие игроки совещаются и отдают <b>один общий голос</b>.</p>
+        <p>Голоса разделились. Все выбывшие — изгнанные и погибшие — совещаются отдельно и сообщают хосту <b>одно общее решение</b>.</p>
         <p><b>Выбывшие:</b> ${eliminated.map(p => `<span class="player-tag">${escapeHtml(p.name)}</span>`).join(', ') || 'никого'}</p>
         <p><b>Кандидаты:</b> ${candidates.map(p => `<span class="player-tag">${escapeHtml(p.name)}</span>`).join(', ')}</p>
-        ${hand && hand.isDecider
+        ${isHost
         ? `<div class="vote-buttons">${buttons}</div>
-               <p class="vote-private-note">Совещайтесь вместе. Засчитается первый нажатый голос.</p>`
-        : `<p class="waiting-note">Ждём решения выбывших игроков.</p>`}
+               <p class="vote-private-note">Внесите вариант, который выбывшие выбрали сообща. Это добавит один решающий голос.</p>`
+        : `<p class="waiting-note">Выбывшие совещаются. Хост внесёт их общее решение.</p>`}
     </div>`;
 }
 
@@ -943,6 +1129,7 @@ function renderPlayersContent(app) {
             <div class="player-card-traits">
                 ${lines.join('') || '<span class="player-card-empty">Пока ничего не раскрыто.</span>'}
             </div>
+            ${playerStatesBlock(player.states)}
         </div>`;
     }).join('');
 
@@ -991,7 +1178,7 @@ function renderStoryContent(app) {
     setPaneHtml($('storyDesc'),
         `<p><b>Апокалипсис:</b> ${escapeHtml(scenario.apocalypse)}</p>` +
         `<p><b>Бункер:</b> ${escapeHtml(scenario.bunkerDesc)}</p>` +
-        `<p class="hint">Параметры не меняются до финала. Итог зависит от прошедших игроков и открытых комнат.</p>`);
+        `<p class="hint">Здесь видны текущие запасы бункера, угроза, снаряжение и содержимое уже открытых помещений. Скрытые характеристики игроков и закрытые комнаты будут учтены только в финале.</p>`);
 
     const rooms = toArray(state.rooms);
     const cards = rooms.map(room => {
@@ -1009,13 +1196,13 @@ function renderStoryContent(app) {
         } else if (!room.hasOpenerEver) {
             note = `<div class="room-warning">${icon('alert')} У этой комнаты нет назначенного хранителя — она не откроется.</div>`;
         } else if (!room.hasOpenerAlive) {
-            note = `<div class="room-warning">${icon('alert')} Хранитель этой комнаты изгнан — она останется закрытой навсегда. Другого открывающего нет.</div>`;
+            note = `<div class="room-warning">${icon('alert')} Хранитель этой комнаты выбыл — она останется закрытой навсегда. Другого открывающего нет.</div>`;
         } else if (state.phase === 'ended') {
             note = room.openAtEnd
-                ? `<div class="room-note ok">${icon('unlock')} Открыта: её хранитель${room.openAtEndKeeper ? ` <b>${escapeHtml(room.openAtEndKeeper)}</b>` : ''} прошёл в бункер.</div>`
-                : `<div class="room-note bad">${icon('lock')} Закрыта: её хранитель не прошёл в бункер.</div>`;
+                ? `<div class="room-note ok">${icon('unlock')} Открыта: её хранитель${room.openAtEndKeeper ? ` <b>${escapeHtml(room.openAtEndKeeper)}</b>` : ''} остался в бункере.</div>`
+                : `<div class="room-note bad">${icon('lock')} Закрыта: её хранитель не остался в бункере.</div>`;
         } else {
-            note = `<div class="room-note">${icon('key')} У комнаты есть личный хранитель. Она откроется в финале, только если он выживет. Личность хранителя скрыта; другие специалисты открыть её не смогут.</div>`;
+            note = `<div class="room-note">${icon('key')} У комнаты есть личный хранитель. Она откроется в финале, только если он останется в бункере. Личность хранителя скрыта; другие специалисты открыть её не смогут.</div>`;
         }
 
         return `<div class="room-card ${escapeHtml(status)}">
@@ -1270,8 +1457,48 @@ async function handlePanelClick(event, app) {
         return;
     }
 
+    if (action === 'event-choose' || action === 'event-resolve') {
+        const event = app.state && app.state.event;
+        if (!event) return;
+        const payload = { action: action === 'event-resolve' ? 'resolve' : 'choose' };
+        const selectedOption = document.querySelector('input[name="eventOption"]:checked');
+        if (event.kind !== 'outing' && event.stage < 2 && selectedOption) {
+            payload.optionId = selectedOption.value;
+        } else if (event.kind !== 'outing' && event.stage < 2 && action === 'event-choose') {
+            toast('Выберите один из вариантов.', 'error');
+            return;
+        }
+        if (event.kind === 'outing') {
+            const selected = Array.from(document.querySelectorAll('input[name="eventTeam"]:checked'))
+                .map(input => input.value);
+            if (selected.length !== Number(event.teamSize)) {
+                toast(`Выберите ровно ${event.teamSize} участник(ов) вылазки.`, 'error');
+                return;
+            }
+            payload.team = selected;
+        }
+        const equipmentSelect = $('eventEquipment');
+        payload.equipment = equipmentSelect ? Number(equipmentSelect.value) || 0 : 0;
+        button.disabled = true;
+        await send(app, 'event', payload);
+        return;
+    }
+
+    if (action === 'event-treat') {
+        const index = Number(button.dataset.index);
+        button.closest('.event-treatment-actions')?.querySelectorAll('button').forEach(btn => { btn.disabled = true; });
+        await send(app, 'treat', { index, accept: button.dataset.accept === '1' });
+        return;
+    }
+
+    if (action === 'event-skip') {
+        if (!confirm('Пропустить событие? Оно не произойдёт, а его последствия будут отменены.')) return;
+        button.disabled = true;
+        await send(app, 'skip-event', {});
+        return;
+    }
+
     if (action === 'restart') {
         openModal('restartModal');
     }
 }
-//

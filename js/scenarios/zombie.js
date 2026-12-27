@@ -94,7 +94,27 @@ export default {
                 facts: [...FACT_GROUPS.tech, 'Строил укрепления']
             }
         ],
-        thresholds: { good: 47, bad: 31 }
+        thresholds: { good: 46.1, bad: 29.9 },
+        normalization: {
+            resourceScaleExponent: 1,
+            stabilityOffsetPerExtra: -0.25,
+            thresholdsBySurvivors: {
+                1: { good: 53, bad: 39.5 },
+                2: { good: 46.1, bad: 29.9 },
+                3: { good: 48.5, bad: 31.8 },
+                4: { good: 49.5, bad: 34.9 },
+                5: { good: 50.3, bad: 38 },
+                6: { good: 51, bad: 39.4 },
+                7: { good: 51.5, bad: 41.5 },
+                8: { good: 51.6, bad: 43.3 },
+                9: { good: 51.8, bad: 44.3 },
+                10: { good: 52.2, bad: 45.7 },
+                11: { good: 52.3, bad: 46.1 },
+                12: { good: 52.5, bad: 47.7 },
+                13: { good: 52.6, bad: 48.2 },
+                14: { good: 52.6, bad: 48.7 }
+            }
+        }
     },
 
     endings: {
@@ -104,4 +124,3 @@ export default {
         critical: { title: 'Прорыв изнутри', text: 'Ставни выдержали осаду, патронов хватило бы ещё на недели, но одна роковая черта одного из прошедших решила исход быстрее любой орды. Врага не пришлось впускать дважды: он уже был в бункере. К утру «Цитадель» замолчала.' }
     }
 };
-//

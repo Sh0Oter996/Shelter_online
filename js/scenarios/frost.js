@@ -100,7 +100,27 @@ export default {
                 facts: FACT_GROUPS.security
             }
         ],
-        thresholds: { good: 50, bad: 32 }
+        thresholds: { good: 49.5, bad: 29.8 },
+        normalization: {
+            resourceScaleExponent: 1,
+            stabilityOffsetPerExtra: -0.28,
+            thresholdsBySurvivors: {
+                1: { good: 57.1, bad: 42.5 },
+                2: { good: 49.5, bad: 29.8 },
+                3: { good: 51.4, bad: 29.5 },
+                4: { good: 51.8, bad: 31.3 },
+                5: { good: 53.1, bad: 36.4 },
+                6: { good: 53.7, bad: 40.1 },
+                7: { good: 54.2, bad: 41.3 },
+                8: { good: 54.6, bad: 44 },
+                9: { good: 54.8, bad: 44.5 },
+                10: { good: 55.1, bad: 46 },
+                11: { good: 55.2, bad: 47.8 },
+                12: { good: 55.3, bad: 48.5 },
+                13: { good: 55.5, bad: 49.8 },
+                14: { good: 55.5, bad: 50.1 }
+            }
+        }
     },
 
     endings: {
@@ -110,4 +130,3 @@ export default {
         critical: { title: 'Холод внутри', text: 'Тепло ещё держалось в стенах, а запасы позволяли пережить не одну зиму. Но одна роковая черта одного из прошедших сделала «Мороз-1» смертельной ловушкой. Стужа снаружи не нашла входа — беда уже была внутри.' }
     }
 };
-//

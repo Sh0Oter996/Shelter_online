@@ -541,6 +541,9 @@ function normalizePublicState(state) {
     normalized.players = toArray(state.players);
     normalized.log = toArray(state.log);
     normalized.rooms = toArray(state.rooms);
+    normalized.players = normalized.players.map(player => Object.assign({}, player, {
+        states: toArray(player && player.states)
+    }));
     normalized.voteRounds = toArray(state.voteRounds);
     normalized.discoveredRoomIds = toArray(state.discoveredRoomIds);
     normalized.openedRoomIds = toArray(state.openedRoomIds);
@@ -550,6 +553,24 @@ function normalizePublicState(state) {
             candidateUids: toArray(state.vote.candidateUids),
             deciderCandidateUids: toArray(state.vote.deciderCandidateUids)
         });
+    }
+    if (state.event) {
+        normalized.event = Object.assign({}, state.event, {
+            options: toArray(state.event.options),
+            pendingTreatments: toArray(state.event.pendingTreatments)
+        });
+        if (state.event.selection) {
+            normalized.event.selection = Object.assign({}, state.event.selection, {
+                team: toArray(state.event.selection.team)
+            });
+        }
+        if (state.event.result) {
+            normalized.event.result = Object.assign({}, state.event.result, {
+                changes: toArray(state.event.result.changes),
+                stateEvents: toArray(state.event.result.stateEvents),
+                deaths: toArray(state.event.result.deaths)
+            });
+        }
     }
     return normalized;
 }
@@ -612,7 +633,10 @@ async function kickPlayer(uid) {
     }
 }
 
-async function startGameFlow({ scenarioId, survivors, voteMode, voteRounds, voteQuotas, generation }) {
+async function startGameFlow({
+                                 scenarioId, survivors, voteMode, voteRounds, voteQuotas, generation,
+                                 eventsEnabled, crisisChance
+                             }) {
     if (!app.isHostRoom()) {
         toast('Начать игру может только хост.', 'error');
         return;
@@ -631,7 +655,9 @@ async function startGameFlow({ scenarioId, survivors, voteMode, voteRounds, vote
             voteMode,
             voteRounds,
             voteQuotas,
-            generation
+            generation,
+            eventsEnabled,
+            crisisChance
         });
     } catch (error) {
         toast(error.message || 'Не удалось начать игру.', 'error');
@@ -755,4 +781,3 @@ document.addEventListener('visibilitychange', () => {
 
 // Полезно для отладки в консоли.
 window.__shelter = { app, FIREBASE_VERSION, toArray };
-//

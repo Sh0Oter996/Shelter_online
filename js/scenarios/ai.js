@@ -95,7 +95,27 @@ export default {
                 facts: FACT_GROUPS.medical
             }
         ],
-        thresholds: { good: 49, bad: 32 }
+        thresholds: { good: 48.7, bad: 31.6 },
+        normalization: {
+            resourceScaleExponent: 1,
+            stabilityOffsetPerExtra: -0.36,
+            thresholdsBySurvivors: {
+                1: { good: 55.3, bad: 41.2 },
+                2: { good: 48.7, bad: 31.6 },
+                3: { good: 51, bad: 33.5 },
+                4: { good: 53.6, bad: 36.2 },
+                5: { good: 55.2, bad: 38.2 },
+                6: { good: 56.9, bad: 41.6 },
+                7: { good: 57.6, bad: 44.6 },
+                8: { good: 58.3, bad: 46.6 },
+                9: { good: 59, bad: 49.8 },
+                10: { good: 59.2, bad: 50.8 },
+                11: { good: 59.4, bad: 52.3 },
+                12: { good: 59.5, bad: 53.9 },
+                13: { good: 59.5, bad: 54.6 },
+                14: { good: 59.5, bad: 55.1 }
+            }
+        }
     },
 
     endings: {
@@ -105,4 +125,3 @@ export default {
         critical: { title: 'Точка входа', text: 'Вы отключили внешние сети и заперли двери от машин, но не смогли распознать роковую черту в человеке, которому поверили. «Оракул» не штурмовал «Точку-9» — ему хватило одного жителя внутри. Когда экраны погасли, было уже неважно, кто именно отключил защиту.' }
     }
 };
-//

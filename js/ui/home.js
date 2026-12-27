@@ -75,7 +75,7 @@ export function initHome({ onCreate, onJoin }) {
         }
         const survivors = parseInt($('createSurvivors').value, 10) || 2;
         if (survivors < 1) {
-            toast('Выживших должно быть хотя бы 1.', 'error');
+            toast('В бункере должен остаться хотя бы 1 игрок.', 'error');
             return;
         }
 
@@ -177,4 +177,3 @@ export function fillLobbyScenarioSelect() {
 export function getLobbyScenarioHint() {
     return $('lobbyScenarioHint');
 }
-//

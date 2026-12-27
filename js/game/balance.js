@@ -4,16 +4,49 @@
 //  ИНТЕГРАЛЬНЫЙ БАЛАНС КОНЦОВОК
 //  У каждого сценария своя формула. Все параметры нормализуются к 0…1,
 //  умножаются на веса (их сумма равна 1) и дают итоговый балл 0…100.
-//  Хорошая/нейтральная/плохая концовка выбирается по двум порогам.
+//  Цели ресурсов, поправка стабильности и пороги зависят от числа выживших;
+//  критическая характеристика любого выжившего принудительно даёт bad-финал.
 // ============================================================================
 
-import { RESOURCE_META } from '../config.js';
+import {
+    RESOURCE_META,
+    REFERENCE_SURVIVORS,
+    MIN_SURVIVORS,
+    MAX_SURVIVORS
+} from '../config.js';
 import { getScenario, getCatastrophicTraits } from '../scenarios/index.js';
 import { clamp, toArray } from '../utils.js';
 
 export const MAX_SCORE = 100;
 export const STABILITY_MIN = -5;
 export const STABILITY_MAX = 5;
+export const EVENT_THREAT_WEIGHT = 0.03;
+export const EVENT_EQUIPMENT_WEIGHT = 0.02;
+export const EVENT_THREAT_MAX = 10;
+export const EVENT_EQUIPMENT_TARGET = 3;
+
+export function survivorCountFromFinal(final) {
+    const explicit = final && final.survivorCount != null ? Number(final.survivorCount) : NaN;
+    const profileCount = toArray(final && final.survivorProfiles).length;
+    const raw = Number.isFinite(explicit) ? explicit : (profileCount || REFERENCE_SURVIVORS);
+    return clamp(Math.round(raw), MIN_SURVIVORS, MAX_SURVIVORS);
+}
+
+export function resourceTargetFor(baseTarget, survivors, exponent) {
+    const scale = Math.pow(survivors / REFERENCE_SURVIVORS, Math.max(0, Number(exponent) || 0));
+    return Math.max(1, round1((Number(baseTarget) || 1) * scale));
+}
+
+export function thresholdsFor(scenario, survivors) {
+    const spec = scenario && scenario.balance;
+    const bySurvivors = spec && spec.normalization && spec.normalization.thresholdsBySurvivors;
+    const selected = bySurvivors && (bySurvivors[survivors] || bySurvivors[String(survivors)]);
+    const source = selected || (spec && spec.thresholds) || {};
+    return {
+        good: Number(source.good),
+        bad: Number(source.bad)
+    };
+}
 
 const CATASTROPHIC_PROFILE_FIELDS = [
     { field: 'profession', section: 'profession', fieldLabel: 'Профессия' },
@@ -103,15 +136,25 @@ export function computeIntegratedBalance(scenario, final) {
     }
 
     const spec = scenario.balance;
+    const normalization = spec.normalization || {};
+    const survivorCount = survivorCountFromFinal(final);
+    const resourceScaleExponent = Math.max(0, Number(normalization.resourceScaleExponent) || 0);
+    const resourceScale = Math.pow(survivorCount / REFERENCE_SURVIVORS, resourceScaleExponent);
     const resources = (final && final.resources) || {};
     const components = [];
     let normalizedTotal = 0;
+    const eventSystemEnabled = !!(final && final.eventSystemEnabled);
+    const eventWeightTotal = eventSystemEnabled
+        ? EVENT_THREAT_WEIGHT + EVENT_EQUIPMENT_WEIGHT
+        : 0;
+    const baseWeightScale = 1 - eventWeightTotal;
 
     // 1. Ресурсы: вклад = вес × min(фактическое значение / цель, 1).
     Object.keys(RESOURCE_META).forEach(key => {
-        const weight = Number(spec.resourceWeights && spec.resourceWeights[key]) || 0;
+        const weight = (Number(spec.resourceWeights && spec.resourceWeights[key]) || 0) * baseWeightScale;
         if (weight <= 0) return;
-        const target = Math.max(1, Number(spec.resourceTargets && spec.resourceTargets[key]) || 1);
+        const baseTarget = Math.max(1, Number(spec.resourceTargets && spec.resourceTargets[key]) || 1);
+        const target = resourceTargetFor(baseTarget, survivorCount, resourceScaleExponent);
         const value = Math.max(0, Number(resources[key]) || 0);
         const ratio = clamp(value / target, 0, 1);
         normalizedTotal += weight * ratio;
@@ -124,6 +167,7 @@ export function computeIntegratedBalance(scenario, final) {
             label: meta.label,
             icon: meta.icon,
             value,
+            baseTarget,
             target,
             ratio,
             weight,
@@ -131,12 +175,22 @@ export function computeIntegratedBalance(scenario, final) {
         }));
     });
 
-    // 2. Стабильность: диапазон −5…+5 переводится в 0…1.
-    const stabilityWeight = Number(spec.stabilityWeight) || 0;
+    // 2. Стабильность: диапазон −5…+5 переводится в 0…1. Дополнительные
+    //    выжившие обычно усиливают сумму эффектов, поэтому вводится
+    //    поправка на ожидаемый прирост, зависящая от их числа.
+    const stabilityWeight = (Number(spec.stabilityWeight) || 0) * baseWeightScale;
+    let stabilityAdjustment = 0;
     if (stabilityWeight > 0) {
-        const stability = clamp(Math.round(Number(final && final.stability) || 0), STABILITY_MIN, STABILITY_MAX);
+        const rawStability = clamp(Math.round(Number(final && final.stability) || 0), STABILITY_MIN, STABILITY_MAX);
+        const offsetPerExtra = Number(normalization.stabilityOffsetPerExtra) || 0;
+        const extraSurvivors = Math.max(0, survivorCount - REFERENCE_SURVIVORS);
+        stabilityAdjustment = round1(-extraSurvivors * offsetPerExtra);
+        const stability = clamp(round1(rawStability + stabilityAdjustment), STABILITY_MIN, STABILITY_MAX);
         const ratio = (stability - STABILITY_MIN) / (STABILITY_MAX - STABILITY_MIN);
         normalizedTotal += stabilityWeight * ratio;
+        const adjustmentText = Math.abs(stabilityAdjustment) > 0.05
+            ? `, поправка на S ${signed(stabilityAdjustment)}`
+            : '';
         components.push(makeComponent({
             id: 'stability',
             group: 'stability',
@@ -144,15 +198,17 @@ export function computeIntegratedBalance(scenario, final) {
             label: 'Стабильность',
             icon: 'stability',
             value: stability,
+            rawValue: rawStability,
+            adjustment: stabilityAdjustment,
             target: STABILITY_MAX,
             ratio,
             weight: stabilityWeight,
-            detail: `баланс ${signed(stability)}`
+            detail: `баланс ${signed(rawStability)}${adjustmentText}`
         }));
     }
 
     // 3. Открытые комнаты: доля открытых комнат с учётом их значимости.
-    const roomsWeight = Number(spec.roomsWeight) || 0;
+    const roomsWeight = (Number(spec.roomsWeight) || 0) * baseWeightScale;
     const rooms = toArray(scenario.rooms);
     if (roomsWeight > 0) {
         const openedIds = new Set(toArray(final && final.openedRoomIds).map(String));
@@ -199,7 +255,7 @@ export function computeIntegratedBalance(scenario, final) {
     //    по отдельности. Отсутствие группы даёт ноль баллов за её вес.
     const survivors = toArray(final && final.survivorProfiles);
     toArray(spec.keyTraits).forEach(group => {
-        const weight = Math.max(0, Number(group && group.weight) || 0);
+        const weight = Math.max(0, Number(group && group.weight) || 0) * baseWeightScale;
         if (weight <= 0) return;
         const need = Math.max(1, Number(group.need) || 1);
         const matched = survivors.filter(player => matchesKeyGroup(player, group));
@@ -222,12 +278,46 @@ export function computeIntegratedBalance(scenario, final) {
         }));
     });
 
+    // 5. Угроза и оставшееся снаряжение включаются только вместе с событиями.
+    // Веса малые, а базовые категории пропорционально уменьшаются, поэтому
+    // сумма весов по-прежнему равна единице.
+    if (eventSystemEnabled) {
+        const threat = clamp(Math.round(Number(final.threat) || 0), 0, EVENT_THREAT_MAX);
+        const threatRatio = clamp((EVENT_THREAT_MAX - threat) / EVENT_THREAT_MAX, 0, 1);
+        normalizedTotal += EVENT_THREAT_WEIGHT * threatRatio;
+        components.push(makeComponent({
+            id: 'threat',
+            group: 'events',
+            kind: 'threat',
+            label: 'Угроза',
+            icon: 'alert',
+            value: threat,
+            target: EVENT_THREAT_MAX,
+            ratio: threatRatio,
+            weight: EVENT_THREAT_WEIGHT,
+            detail: `${threat} из ${EVENT_THREAT_MAX}`
+        }));
+
+        const equipmentValue = Math.max(0, Math.round(Number(final.equipment) || 0));
+        const equipmentRatio = clamp(equipmentValue / EVENT_EQUIPMENT_TARGET, 0, 1);
+        normalizedTotal += EVENT_EQUIPMENT_WEIGHT * equipmentRatio;
+        components.push(makeComponent({
+            id: 'equipment',
+            group: 'events',
+            kind: 'equipment',
+            label: 'Снаряжение',
+            icon: 'bag',
+            value: equipmentValue,
+            target: EVENT_EQUIPMENT_TARGET,
+            ratio: equipmentRatio,
+            weight: EVENT_EQUIPMENT_WEIGHT,
+            detail: `${equipmentValue} из ${EVENT_EQUIPMENT_TARGET}`
+        }));
+    }
+
     const rawScore = normalizedTotal * MAX_SCORE;
     const score = round1(rawScore);
-    const thresholds = {
-        good: Number(spec.thresholds && spec.thresholds.good),
-        bad: Number(spec.thresholds && spec.thresholds.bad)
-    };
+    const thresholds = thresholdsFor(scenario, survivorCount);
 
     // Сравниваем уже округлённый балл: именно его видит игрок, поэтому
     // «61 из 100» при пороге 61 всегда означает хорошую концовку.
@@ -253,6 +343,11 @@ export function computeIntegratedBalance(scenario, final) {
         balance: {
             score,
             maxScore: MAX_SCORE,
+            survivorCount,
+            resourceTargetScale: Math.round(resourceScale * 1000) / 1000,
+            stabilityAdjustment,
+            resourceScaleExponent,
+            stabilityOffsetPerExtra: Number(normalization.stabilityOffsetPerExtra) || 0,
             thresholds,
             scoreType,
             forcedByCritical,
@@ -266,4 +361,3 @@ export function evaluateEnding(final) {
     if (!scenario) return { type: 'neutral', title: 'Финал', text: '', critical: [], forcedByCritical: false, balance: null };
     return computeIntegratedBalance(scenario, final);
 }
-//

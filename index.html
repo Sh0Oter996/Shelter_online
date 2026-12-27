@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#090c0e">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="Shelter — онлайн-игра в бункер для компании из 4–15 человек. Создайте комнату, раздайте карты и решите, кто выживет.">
+  <meta name="description" content="Shelter — онлайн-игра в бункер для компании из 4–15 человек. Все уже внутри: решите, кто останется в бункере, а кого изгонят.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -71,7 +71,7 @@
     <span class="brand-icon" aria-hidden="true"><svg class="icon brand-glyph"><use href="#i-brand"></use></svg></span>
     <div class="brand-text">
       <h1>Shelter</h1>
-      <p>Выживите. Убедите остальных, что вы полезны.</p>
+      <p>Вы уже в бункере. Убедите остальных, что должны остаться.</p>
     </div>
   </div>
   <div id="connectionPill" class="connection-pill" hidden></div>
@@ -129,7 +129,7 @@
         <select id="createScenario"></select>
       </label>
       <p id="createScenarioHint" class="hint"></p>
-      <label class="field">Сколько игроков должно выжить
+      <label class="field">Сколько игроков должно остаться в бункере
         <input type="number" id="createSurvivors" min="1" max="14" value="2" inputmode="numeric">
       </label>
       <p class="hint">Число игроков станет известно после входа участников (от 4 до 15). Раунды и квоты голосований рассчитываются автоматически.</p>
@@ -220,7 +220,7 @@
           <select id="lobbyScenario"></select>
         </label>
         <p id="lobbyScenarioHint" class="hint"></p>
-        <label class="field">Сколько игроков должно выжить
+        <label class="field">Сколько игроков должно остаться в бункере
           <input type="number" id="lobbySurvivors" min="1" max="14" value="2" inputmode="numeric">
         </label>
 
@@ -242,6 +242,18 @@
             <button id="lobbyVoteAutoFillBtn" class="ghost small-btn" type="button">Заполнить автоматически</button>
             <p id="lobbyVoteHint" class="plan-hint"></p>
           </div>
+        </div>
+
+        <div class="lobby-section">
+          <h4>События бункера</h4>
+          <label class="event-toggle">
+            <input type="checkbox" id="lobbyEventsEnabled" checked>
+            <span>Включить кризис, сигнал и вылазку</span>
+          </label>
+          <label class="field" id="lobbyCrisisChanceField">Вероятность кризиса, %
+            <input type="number" id="lobbyCrisisChance" min="0" max="100" step="1" value="30" inputmode="numeric">
+          </label>
+          <p class="hint">События запланированы на первые шесть раундов. При отключённых событиях угроза, снаряжение и состояния не влияют на финал.</p>
         </div>
 
         <details class="advanced-settings">
@@ -299,7 +311,7 @@
         <h2><svg class="icon"><use href="#i-users"></use></svg> Игроки</h2>
         <span id="playersAliveMeta" class="muted"></span>
       </div>
-      <p class="hint">У живых игроков видны только раскрытые характеристики. У изгнанных раскрываются все.</p>
+      <p class="hint">У живых игроков видны только раскрытые характеристики. У выбывших раскрываются все. Состояния здоровья видны всем.</p>
       <div id="playersModalContent"></div>
     </section>
 
@@ -416,4 +428,3 @@
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
-//

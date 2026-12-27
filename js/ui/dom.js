@@ -122,6 +122,7 @@ export function phaseLabel(phase) {
         vote: 'Голосование',
         'vote-result': 'Итоги голосования',
         decider: 'Решающий голос',
+        event: 'Событие',
         ended: 'Финал'
     }[phase] || phase;
 }

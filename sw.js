@@ -7,7 +7,7 @@
 //  При изменении файлов игры поднимайте VERSION.
 // ============================================================================
 
-const VERSION = 'shelter-v9';
+const VERSION = 'shelter-v10';
 const CACHE_NAME = `shelter-shell-${VERSION}`;
 
 const PRECACHE = [
@@ -22,6 +22,7 @@ const PRECACHE = [
     './js/pwa.js',
     './js/game/engine.js',
     './js/game/balance.js',
+    './js/events/cards.js',
     './js/scenarios/index.js',
     './js/scenarios/nuclear.js',
     './js/scenarios/pandemic.js',

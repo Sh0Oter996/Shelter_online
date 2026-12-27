@@ -8,6 +8,7 @@ import {
     DEFAULT_GENERATION
 } from '../config.js';
 import { computeVotePlan, parseManualVotePlan } from '../game/engine.js';
+import { DEFAULT_CRISIS_CHANCE } from '../events/cards.js';
 import { $, toast, escapeHtml, isOnline, copyText, shareLink } from './dom.js';
 import { icon } from './icons.js';
 
@@ -37,6 +38,11 @@ export function initLobby(options) {
 
     $('lobbySurvivors').addEventListener('input', refreshVoteUi);
     $('lobbySurvivors').addEventListener('change', refreshVoteUi);
+    $('lobbyEventsEnabled').addEventListener('change', refreshEventUi);
+    $('lobbyCrisisChance').addEventListener('change', () => {
+        $('lobbyCrisisChance').value = readCrisisChance();
+        refreshEventUi();
+    });
 
     $('lobbyVoteQuotas').addEventListener('input', updateVoteHint);
     $('lobbyVoteQuotas').addEventListener('change', event => {
@@ -185,7 +191,10 @@ export function resetLobbyForm() {
     $('lobbyVoteMode').value = 'auto';
     $('lobbyVoteRounds').value = '';
     $('lobbyVoteQuotas').innerHTML = '';
+    if ($('lobbyEventsEnabled')) $('lobbyEventsEnabled').checked = true;
+    if ($('lobbyCrisisChance')) $('lobbyCrisisChance').value = String(DEFAULT_CRISIS_CHANCE);
     setDefaultWeights();
+    refreshEventUi();
 }
 
 function setDefaultWeights() {
@@ -349,7 +358,7 @@ function updateVoteHint() {
     } else if (mode === 'manual' && !manualValid) {
         startHint.textContent = 'Исправьте ручной план голосований.';
     } else {
-        startHint.textContent = `Игроков: ${count}. Выживших: ${survivors}.`;
+        startHint.textContent = `Игроков: ${count}. Должно остаться в бункере: ${survivors}.`;
     }
 }
 
@@ -374,10 +383,26 @@ function readWeights(containerId) {
         .map(input => Math.max(0, Math.min(100, Number(input.value) || 0)));
 }
 
+function readCrisisChance() {
+    const input = $('lobbyCrisisChance');
+    const parsed = parseInt(input ? input.value : String(DEFAULT_CRISIS_CHANCE), 10);
+    const chance = Number.isFinite(parsed) ? parsed : DEFAULT_CRISIS_CHANCE;
+    return Math.max(0, Math.min(100, chance));
+}
+
+function refreshEventUi() {
+    const enabled = !$('lobbyEventsEnabled') || $('lobbyEventsEnabled').checked;
+    const field = $('lobbyCrisisChanceField');
+    const input = $('lobbyCrisisChance');
+    if (field) field.hidden = !enabled;
+    if (input) input.disabled = !enabled;
+}
+
 function collectStartSettings() {
     const count = playerCount();
     const survivors = effectiveSurvivors(count);
     const voteMode = $('lobbyVoteMode').value === 'manual' ? 'manual' : 'auto';
+    const eventsEnabled = !$('lobbyEventsEnabled') || $('lobbyEventsEnabled').checked;
     const generation = {
         ageWeights: readWeights('lobbyAgeWeights'),
         healthWeights: readWeights('lobbyHealthWeights'),
@@ -406,7 +431,9 @@ function collectStartSettings() {
         voteMode,
         voteRounds,
         voteQuotas,
-        generation
+        generation,
+        eventsEnabled,
+        crisisChance: readCrisisChance()
     };
 }
 
@@ -490,6 +517,7 @@ export function renderLobby(app) {
         }
 
         refreshVoteUi();
+        refreshEventUi();
     } else {
         $('lobbyHint').textContent = hostMember
             ? `Хост: ${hostMember.name}. Ждём начала игры — экран обновится автоматически.`
@@ -500,4 +528,3 @@ export function renderLobby(app) {
         $('lobbyHint').textContent = '';
     }
 }
-//

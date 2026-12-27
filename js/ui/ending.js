@@ -110,7 +110,7 @@ function criticalBlock(items) {
                 <span class="ending-critical-trait">${escapeHtml(item.fieldLabel || 'Характеристика')} · «${escapeHtml(item.trait || '')}»</span>
             </li>`).join('')}
         </ul>
-        <p class="ending-critical-note">В бункер прошёл игрок с катастрофической характеристикой. Итоговый балл больше не имеет значения — финал плохой.</p>
+        <p class="ending-critical-note">В бункере остался игрок с катастрофической характеристикой. Итоговый балл больше не имеет значения — финал плохой.</p>
     </section>`;
 }
 
@@ -142,9 +142,9 @@ export function endingPanel(app) {
             .join(' · ')}</div>`
         : ''}
         <div class="ending-roster">
-            <p><span class="ending-roster-label">${icon('circleCheck')} В бункере</span> ${survivors.map(escapeHtml).join(', ') || 'никто'}</p>
+            <p><span class="ending-roster-label">${icon('circleCheck')} Остались в бункере</span> ${survivors.map(escapeHtml).join(', ') || 'никто'}</p>
             ${eliminated.length
-        ? `<p><span class="ending-roster-label">${icon('circleX')} Изгнаны</span> ${eliminated.map(escapeHtml).join(', ')}</p>`
+        ? `<p><span class="ending-roster-label">${icon('circleX')} Выбыли</span> ${eliminated.map(escapeHtml).join(', ')}</p>`
         : ''}
         </div>
         <div class="end-actions">
@@ -154,4 +154,3 @@ export function endingPanel(app) {
         </div>
     </div>`;
 }
-//

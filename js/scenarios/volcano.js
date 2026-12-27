@@ -96,7 +96,27 @@ export default {
                 facts: FACT_GROUPS.security
             }
         ],
-        thresholds: { good: 50, bad: 32 }
+        thresholds: { good: 50.2, bad: 32.1 },
+        normalization: {
+            resourceScaleExponent: 1,
+            stabilityOffsetPerExtra: -0.31,
+            thresholdsBySurvivors: {
+                1: { good: 57.6, bad: 42.9 },
+                2: { good: 50.2, bad: 32.1 },
+                3: { good: 51, bad: 32.7 },
+                4: { good: 51.8, bad: 36.3 },
+                5: { good: 52, bad: 39.2 },
+                6: { good: 52.7, bad: 41.7 },
+                7: { good: 53, bad: 43.7 },
+                8: { good: 53.5, bad: 44.6 },
+                9: { good: 53.5, bad: 45.8 },
+                10: { good: 53.9, bad: 46.8 },
+                11: { good: 54.2, bad: 48.2 },
+                12: { good: 54.3, bad: 49.1 },
+                13: { good: 54.4, bad: 49.5 },
+                14: { good: 54.4, bad: 50.2 }
+            }
+        }
     },
 
     endings: {
@@ -106,4 +126,3 @@ export default {
         critical: { title: 'Пепел внутри', text: 'Турбина ещё вращалась, теплицы зеленели, а фильтры справлялись с пеплом. Но одна черта одного из прошедших оказалась страшнее извержения. Стихия не смогла разрушить «Гео-5» — это сделало то, что вы не успели распознать.' }
     }
 };
-//

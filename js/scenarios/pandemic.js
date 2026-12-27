@@ -95,7 +95,27 @@ export default {
                 facts: FACT_GROUPS.security
             }
         ],
-        thresholds: { good: 50, bad: 29 }
+        thresholds: { good: 49.1, bad: 28.8 },
+        normalization: {
+            resourceScaleExponent: 1,
+            stabilityOffsetPerExtra: -0.29,
+            thresholdsBySurvivors: {
+                1: { good: 59.2, bad: 41.6 },
+                2: { good: 49.1, bad: 28.8 },
+                3: { good: 50.3, bad: 29.3 },
+                4: { good: 51.3, bad: 33.1 },
+                5: { good: 52, bad: 35 },
+                6: { good: 53, bad: 37.8 },
+                7: { good: 53.4, bad: 40.1 },
+                8: { good: 53.8, bad: 42.4 },
+                9: { good: 54, bad: 43.4 },
+                10: { good: 54.1, bad: 45.7 },
+                11: { good: 54.1, bad: 45.7 },
+                12: { good: 54.3, bad: 47.6 },
+                13: { good: 54.4, bad: 48.5 },
+                14: { good: 54.4, bad: 49.2 }
+            }
+        }
     },
 
     endings: {
@@ -105,4 +125,3 @@ export default {
         critical: { title: 'Очаг внутри', text: 'Бункер готовился к заражению снаружи, но не к тому, что смертельная опасность уже окажется среди избранных. Один из прошедших нёс в себе то, что нельзя отфильтровать и вылечить оставшимися дозами. Карантинные двери заперты, но внутри уже поздно считать дни.' }
     }
 };
-//

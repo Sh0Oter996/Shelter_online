@@ -98,7 +98,27 @@ export default {
                 facts: FACT_GROUPS.security
             }
         ],
-        thresholds: { good: 47, bad: 30 }
+        thresholds: { good: 46.5, bad: 30.1 },
+        normalization: {
+            resourceScaleExponent: 1,
+            stabilityOffsetPerExtra: -0.43,
+            thresholdsBySurvivors: {
+                1: { good: 55.1, bad: 41.7 },
+                2: { good: 46.5, bad: 30.1 },
+                3: { good: 47, bad: 30.1 },
+                4: { good: 47.8, bad: 31.6 },
+                5: { good: 48.7, bad: 34.2 },
+                6: { good: 49.7, bad: 38.2 },
+                7: { good: 50.2, bad: 39.7 },
+                8: { good: 50.6, bad: 41.5 },
+                9: { good: 51, bad: 42.9 },
+                10: { good: 51.7, bad: 44.6 },
+                11: { good: 52.1, bad: 46 },
+                12: { good: 52.3, bad: 46.9 },
+                13: { good: 52.5, bad: 47.6 },
+                14: { good: 52.6, bad: 48.4 }
+            }
+        }
     },
 
     endings: {
@@ -108,4 +128,3 @@ export default {
         critical: { title: 'Вода не прощает', text: 'Опреснитель работал, двери держали напор, а запасы ещё позволяли ждать. Но одна роковая черта одного из прошедших сделала убежище смертельной ловушкой. Вода снаружи так и не нашла щели — беда пришла туда, куда её впустили сами.' }
     }
 };
-//
